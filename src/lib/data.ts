@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { backend, explain } from './backend'
+import { tidy } from './money'
 
 export type Trip = {
-  id: number; driver_id: string | null; driver_name: string; car: string
+  id: number; driver_id: string; driver_name: string; car: string
   origin: string; destination: string
   origin_lat: number; origin_lng: number; dest_lat: number; dest_lng: number
   departs_at: string; seats_total: number; seats_taken: number
-  asking_price: number; trip_cost: number | null; note: string | null
-  status: 'open' | 'departed' | 'completed' | 'cancelled'; practice_for: string | null
+  currency: string; asking_price: number; trip_cost: number | null; note: string | null
+  status: 'open' | 'departed' | 'completed' | 'cancelled'
 }
+export type Next = Pick<Trip, 'origin' | 'destination' | 'departs_at' | 'car' | 'currency' | 'asking_price'> & { seats_free: number }
+export type Spot = { lat: number; lng: number }
 export type Side = 'rider' | 'driver'
 export type SeatRequest = {
   id: number; trip_id: number; rider_id: string; rider_name: string; seats: number; price: number
@@ -17,7 +20,8 @@ export type SeatRequest = {
 export type Offer = { id: number; request_id: number; made_by: Side; price: number }
 export type Message = { id: number; request_id: number; sender_id: string; body: string; created_at: string }
 export type Contact = { full_name: string; phone: string; car: string | null; plate: string | null }
-export type Profile = { id: string; full_name: string; phone: string; car: string | null; plate: string | null }
+export type Role = 'commuter' | 'driver'
+export type Profile = { id: string; full_name: string; phone: string; role: Role; car: string | null; plate: string | null }
 
 async function take<T>(query: PromiseLike<{ data: unknown; error: unknown }>): Promise<T> {
   const { data, error } = await query
@@ -26,9 +30,16 @@ async function take<T>(query: PromiseLike<{ data: unknown; error: unknown }>): P
 }
 
 export const api = {
-  openTrips: () =>
-    take<Trip[]>(backend().from('trips').select('*').eq('status', 'open').is('practice_for', null)
-      .gt('departs_at', new Date().toISOString()).order('departs_at').limit(200)),
+  /** Open trips, optionally only those that start or end within about `km` of a spot. */
+  openTrips: ({ from, to, km }: { from?: Spot | null; to?: Spot | null; km: number }) => {
+    let q = backend().from('trips').select('*').eq('status', 'open').gt('departs_at', new Date().toISOString())
+    for (const [end, at] of [['origin', from], ['dest', to]] as const) {
+      if (!at) continue
+      const up = km / 111, across = Math.min(180, up / Math.max(0.1, Math.cos((at.lat * Math.PI) / 180)))
+      q = q.gte(`${end}_lat`, at.lat - up).lte(`${end}_lat`, at.lat + up).gte(`${end}_lng`, at.lng - across).lte(`${end}_lng`, at.lng + across)
+    }
+    return take<Trip[]>(q.order('departs_at').limit(200))
+  },
   trip: (id: number) => take<Trip | null>(backend().from('trips').select('*').eq('id', id).maybeSingle()),
   drivenTrips: (uid: string) =>
     take<Trip[]>(backend().from('trips').select('*').eq('driver_id', uid).order('departs_at', { ascending: false }).limit(50)),
@@ -48,6 +59,9 @@ export const api = {
   messages: async (request: number) =>
     (await take<Message[]>(backend().from('messages').select('*').eq('request_id', request)
       .order('id', { ascending: false }).limit(100))).reverse(),
+  /** The newest messages across several chats, newest first. */
+  latest: (requests: number[]) =>
+    take<Message[]>(backend().from('messages').select('*').in('request_id', requests).order('id', { ascending: false }).limit(200)),
   say: (request: number, body: string) => take(backend().from('messages').insert({ request_id: request, body })),
   offer: (trip: number, seats: number, price: number) =>
     take<number>(backend().rpc('make_offer', { p_trip: trip, p_seats: seats, p_price: price })),
@@ -57,11 +71,11 @@ export const api = {
   board: (request: number, code: string) => take<boolean>(backend().rpc('board_rider', { p_request: request, p_code: code })),
   move: (trip: number, to: 'departed' | 'completed' | 'cancelled') => take(backend().rpc('move_trip', { p_trip: trip, p_to: to })),
   post: (args: Record<string, unknown>) => take<number>(backend().rpc('post_trip', args)),
-  startPractice: () => take<number>(backend().rpc('start_practice')),
-  advancePractice: (trip: number) => take(backend().rpc('advance_practice', { p_trip: trip })),
+  /** The next few open trips, without names, for people who have not joined yet. */
+  nextTrips: () => take<Next[]>(backend().rpc('next_trips')),
   profile: (uid: string) => take<Profile | null>(backend().from('profiles').select('*').eq('id', uid).maybeSingle()),
   saveProfile: (p: Profile) => take(backend().from('profiles').upsert(
-    { id: p.id, full_name: p.full_name, phone: p.phone, car: p.car, plate: p.plate }, { onConflict: 'id' })),
+    { id: p.id, full_name: p.full_name, phone: p.phone, role: p.role, car: p.car, plate: p.plate }, { onConflict: 'id' })),
 }
 
 // The free backend counts the hours it is awake, and every call keeps it awake.
@@ -129,10 +143,8 @@ export function useAction() {
 
 // ---------------------------------------------------------------- wording
 
-export const cedis = (n: number) => `GH₵${Number(n).toLocaleString('en-GH', { maximumFractionDigits: 2 })}`
-
 export const evenSplit = (t: Pick<Trip, 'trip_cost' | 'seats_total'>) =>
-  t.trip_cost ? Math.max(1, Math.round(Number(t.trip_cost) / (t.seats_total + 1))) : null
+  t.trip_cost ? tidy(Number(t.trip_cost) / (t.seats_total + 1)) : null
 
 const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
 export function dayName(iso: string) {
@@ -142,6 +154,8 @@ export function dayName(iso: string) {
   if (days === 1) return 'Tomorrow'
   return d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
 }
+/** "Today", "Tomorrow" or "Sat 26 Dec", for narrow columns. */
+export const shortDay = (iso: string) => { const d = dayName(iso); return d.includes(' ') ? new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '') : d }
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
 export function km(t: Pick<Trip, 'origin_lat' | 'origin_lng' | 'dest_lat' | 'dest_lng'>) {

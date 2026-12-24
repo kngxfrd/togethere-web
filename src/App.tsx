@@ -1,9 +1,14 @@
 import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom'
-import { CarFront, CirclePlus, Search, UserRound } from 'lucide-react'
+import { CarFront, CirclePlus, MessageCircle, Search, UserRound } from 'lucide-react'
+import { Loader } from './components/Loader'
+import { Logo } from './components/Logo'
+import { Tour } from './components/Tour'
+import { useOnline } from './lib/install'
 import { useSession } from './lib/session'
 import { Landing } from './pages/Landing'
 import { SignIn } from './pages/SignIn'
+import { Chats } from './pages/Chats'
 import { Me } from './pages/Me'
 import { Mine } from './pages/Mine'
 
@@ -14,19 +19,23 @@ const TripPage = lazy(() => import('./pages/Trip'))
 
 function Shell() {
   const { uid } = useSession()
+  const online = useOnline()
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
       <header className="bar">
-        <Link to={uid ? '/find' : '/'} className="brand">Togethere</Link>
+        <Link to={uid ? '/find' : '/'} className="brand"><Logo /></Link>
         <nav aria-label="Main">
           <NavLink to="/find"><Search aria-hidden />Find</NavLink>
           <NavLink to="/post"><CirclePlus aria-hidden />Post</NavLink>
           <NavLink to="/mine"><CarFront aria-hidden />My trips</NavLink>
+          <NavLink to="/chats"><MessageCircle aria-hidden />Chats</NavLink>
           <NavLink to="/me"><UserRound aria-hidden />Me</NavLink>
         </nav>
       </header>
-      <main id="main"><Suspense fallback={<p className="wait">Loading…</p>}><Outlet /></Suspense></main>
+      {!online && <p className="offline" role="status">You are offline. Trips will refresh when you are back.</p>}
+      <main id="main"><Suspense fallback={<Loader />}><Outlet /></Suspense></main>
+      <Tour />
     </>
   )
 }
@@ -34,8 +43,8 @@ function Shell() {
 function SignedIn() {
   const { uid, profile, loading } = useSession()
   const here = useLocation()
-  if (loading) return <p className="wait">Checking sign-in…</p>
-  if (!uid) return <Navigate to="/sign-in" replace state={{ from: here.pathname }} />
+  if (loading) return <Loader label="Checking sign-in" />
+  if (!uid) return <Navigate to="/sign-in" replace state={{ from: here.pathname + here.search }} />
   if (!profile && here.pathname !== '/me') return <Navigate to="/me" replace />
   return <Shell />
 }
@@ -62,6 +71,7 @@ export function App() {
           <Route path="/find" element={<Find />} />
           <Route path="/post" element={<Post />} />
           <Route path="/mine" element={<Mine />} />
+          <Route path="/chats" element={<Chats />} />
           <Route path="/me" element={<Me />} />
           <Route path="/trips/:id" element={<TripPage />} />
         </Route>

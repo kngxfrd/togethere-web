@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import { DOTS } from '../lib/ghana'
+import { WORLD } from '../lib/world'
 
 export type MapTrip = {
   id: number; label: string
@@ -24,11 +26,22 @@ export function TripMap({ trips, active, onPick, onTap }: Props) {
   cb.current = { onPick, onTap }
 
   useEffect(() => {
-    const m = L.map(el.current!, { scrollWheelZoom: false, zoomControl: false }).setView([7.2, -1.1], 6)
+    const m = L.map(el.current!, { scrollWheelZoom: false, zoomControl: false }).setView([18, 8], 2)
     L.control.zoom({ position: 'bottomright' }).addTo(m)
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(m)
+    // No tiles (offline, or a blocked network): fall back to a dotted world.
+    let dotted = false
+    tiles.on('tileerror', () => {
+      if (dotted) return
+      dotted = true
+      const pen = L.canvas({ padding: 0.4 })
+const layer = (list: [number, number][]) => L.layerGroup(list.map(([lng, lat]) => L.circleMarker([lat, lng], { renderer: pen, radius: 1.7, stroke: false, fillColor: '#15161a', fillOpacity: 0.32, interactive: false })))
+      layer(WORLD).addTo(m)
+      const fine = layer(DOTS), look = () => { if (m.getZoom() >= 6) fine.addTo(m); else fine.remove() }
+      look(); m.on('zoomend', look)
+    })
     m.on('click', (e) => cb.current.onTap?.(e.latlng.lat, e.latlng.lng))
     layer.current = L.layerGroup().addTo(m)
     map.current = m
@@ -45,8 +58,8 @@ export function TripMap({ trips, active, onPick, onTap }: Props) {
     for (const t of trips) {
       const on = active == null || active === t.id
       if (t.from && t.to) {
-        L.polyline([t.from, t.to], { color: '#15161a', weight: on ? 9 : 4, opacity: on ? 1 : 0.35 }).addTo(g)
-        if (on) L.polyline([t.from, t.to], { color: '#ffbe0b', weight: 2.5, dashArray: '9 9' }).addTo(g)
+        L.polyline([t.from, t.to], { color: '#15161a', weight: on ? 5 : 3, opacity: on ? 1 : 0.35 }).addTo(g)
+        if (on) L.polyline([t.from, t.to], { color: '#ffbe0b', weight: 1.5 }).addTo(g)
       }
       for (const [spot, cls] of [[t.from, 'from'], [t.to, 'to']] as const) {
         if (!spot) continue
@@ -58,8 +71,8 @@ export function TripMap({ trips, active, onPick, onTap }: Props) {
           .on('click', () => cb.current.onPick?.(t.id)).addTo(g)
       }
     }
-    if (all.length > 1) m.fitBounds(L.latLngBounds(all), { padding: [44, 44], maxZoom: 13 })
-    else if (all.length === 1) m.setView(all[0], 11)
+    if (all.length > 1) m.fitBounds(L.latLngBounds(all), { padding: [44, 44], maxZoom: 13, animate: false })
+    else if (all.length === 1) m.setView(all[0], 11, { animate: false })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, active])
 

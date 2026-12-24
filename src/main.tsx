@@ -2,9 +2,13 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import '@fontsource-variable/mona-sans/wdth.css'
+import './fonts/currency.css'
 import './styles.css'
+import './scrollbar.css'
 import { App } from './App'
 import { SessionProvider } from './lib/session'
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}) })
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

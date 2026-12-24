@@ -1,0 +1,2 @@
+/* Mona Sans has no cedi or naira. These signs come from Archivo (OFL), which can be just as wide and as bold. */
+@font-face { font-family: 'Money Signs'; src: url('./currency.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; unicode-range: U+20A0-20B8, U+20BA-20CF; }

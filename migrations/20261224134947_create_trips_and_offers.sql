@@ -14,6 +14,7 @@ create table public.profiles (
   id         text primary key default auth.uid(),
   full_name  text not null check (char_length(btrim(full_name)) between 2 and 80),
   phone      text not null check (phone ~ '^\+?[0-9 ]{7,20}$'),
+  role       text not null default 'commuter' check (role in ('commuter','driver')),  -- where they start; anyone can do both
   car        text check (char_length(car) <= 60),
   plate      text check (char_length(plate) <= 20),
   created_at timestamptz not null default now()
@@ -21,7 +22,7 @@ create table public.profiles (
 
 create table public.trips (
   id           bigint generated always as identity primary key,
-  driver_id    text,                       -- null only on a practice trip
+  driver_id    text not null,
   driver_name  text not null,
   car          text not null,
   origin       text not null check (char_length(btrim(origin)) between 2 and 80),
@@ -33,18 +34,16 @@ create table public.trips (
   departs_at   timestamptz not null,
   seats_total  int not null check (seats_total between 1 and 8),
   seats_taken  int not null default 0,
-  asking_price numeric(8,2) not null check (asking_price between 1 and 10000),
-  trip_cost    numeric(8,2) check (trip_cost between 1 and 50000),
+  currency     text not null check (currency ~ '^[A-Z]{3}$'),   -- ISO 4217, chosen by the owner
+  asking_price numeric(12,2) not null check (asking_price between 0.1 and 10000000),
+  trip_cost    numeric(12,2) check (trip_cost between 0.1 and 50000000),
   note         text check (char_length(note) <= 280),
   status       text not null default 'open'
                check (status in ('open','departed','completed','cancelled')),
-  practice_for text,                       -- set on a practice trip: the only user who sees it
   created_at   timestamptz not null default now(),
-  check (seats_taken between 0 and seats_total),
-  check ((driver_id is null) = (practice_for is not null))
+  check (seats_taken between 0 and seats_total)
 );
 create index trips_driver_idx on public.trips (driver_id);
-create index trips_practice_idx on public.trips (practice_for);
 create index trips_open_idx on public.trips (departs_at) where status = 'open';
 
 create table public.seat_requests (
@@ -53,7 +52,7 @@ create table public.seat_requests (
   rider_id   text not null,
   rider_name text not null,
   seats      int not null check (seats between 1 and 8),
-  price      numeric(8,2) not null check (price between 1 and 10000),  -- per seat, the latest offer
+  price      numeric(12,2) not null check (price between 0.1 and 10000000),  -- per seat, the latest offer
   turn       text not null default 'driver' check (turn in ('driver','rider')),
   status     text not null default 'negotiating'
              check (status in ('negotiating','agreed','declined','withdrawn')),
@@ -70,7 +69,7 @@ create table public.offers (
   id         bigint generated always as identity primary key,
   request_id bigint not null references public.seat_requests(id) on delete cascade,
   made_by    text not null check (made_by in ('driver','rider')),
-  price      numeric(8,2) not null,
+  price      numeric(12,2) not null,
   created_at timestamptz not null default now()
 );
 create index offers_request_idx on public.offers (request_id);
@@ -139,11 +138,10 @@ create policy "profiles_update_own" on public.profiles for update to authenticat
   using (id = (select auth.uid())) with check (id = (select auth.uid()));
 
 -- Open upcoming trips are listed to signed-in users. Anything else is visible
--- only to its driver and riders. A practice trip is visible to one user.
+-- only to its driver and riders.
 create policy "trips_select" on public.trips for select to authenticated using (
   driver_id = (select auth.uid())
-  or practice_for = (select auth.uid())
-  or (practice_for is null and status = 'open' and departs_at > now())
+  or (status = 'open' and departs_at > now())
   or id in (select private.my_ridden_trip_ids())
 );
 
@@ -161,7 +159,7 @@ create policy "messages_insert_party" on public.messages for insert to authentic
 grant select on public.profiles, public.trips, public.seat_requests, public.offers,
   public.messages to authenticated;
 grant select (request_id, rider_id, code) on public.boarding_codes to authenticated;
-grant insert (id, full_name, phone, car, plate), update (id, full_name, phone, car, plate)
+grant insert (id, full_name, phone, role, car, plate), update (id, full_name, phone, role, car, plate)
   on public.profiles to authenticated;
 grant insert (request_id, body) on public.messages to authenticated;
 
@@ -203,30 +201,6 @@ create function private.agree(p_request bigint) returns void
       values (r.id, r.rider_id, lpad(floor(random() * 10000)::int::text, 4, '0'));
   end $$;
 
--- The simulated driver on a practice trip. Fixed rules, so it is predictable:
--- it takes 85% of its asking price or better, otherwise it meets you halfway,
--- and after three rounds it names its lowest price and holds there.
-create function private.practice_reply(p_request bigint) returns void
-  language plpgsql security definer set search_path = ''
-  as $$
-  declare r public.seat_requests; t public.trips; v_last numeric; v_floor numeric; v_new numeric; v_rounds int;
-  begin
-    select * into r from public.seat_requests where id = p_request;
-    select * into t from public.trips where id = r.trip_id;
-    v_floor := round(t.asking_price * 0.85);
-    select price into v_last from public.offers
-      where request_id = r.id and made_by = 'driver' order by id desc limit 1;
-    select count(*) into v_rounds from public.offers where request_id = r.id and made_by = 'driver';
-    if r.price >= least(v_floor, coalesce(v_last, v_floor)) then
-      perform private.agree(r.id);
-      return;
-    end if;
-    v_new := case when v_rounds >= 2 then v_floor
-             else greatest(v_floor, round((coalesce(v_last, t.asking_price) + r.price) / 2)) end;
-    insert into public.offers (request_id, made_by, price) values (r.id, 'driver', v_new);
-    update public.seat_requests set price = v_new, turn = 'rider' where id = r.id;
-  end $$;
-
 revoke execute on all functions in schema private from public;
 
 -- ------------------------------------------------------------- the API
@@ -235,7 +209,7 @@ create function public.post_trip(
   p_origin text, p_destination text,
   p_origin_lat double precision, p_origin_lng double precision,
   p_dest_lat double precision, p_dest_lng double precision,
-  p_departs_at timestamptz, p_seats int, p_asking_price numeric,
+  p_departs_at timestamptz, p_seats int, p_asking_price numeric, p_currency text,
   p_trip_cost numeric default null, p_note text default null
 ) returns bigint language plpgsql security definer set search_path = '' as $$
   declare p public.profiles := private.my_profile(); v_id bigint;
@@ -250,9 +224,9 @@ create function public.post_trip(
       raise exception 'Trips can be posted up to 60 days ahead.';
     end if;
     insert into public.trips (driver_id, driver_name, car, origin, destination, origin_lat, origin_lng,
-        dest_lat, dest_lng, departs_at, seats_total, asking_price, trip_cost, note)
+        dest_lat, dest_lng, departs_at, seats_total, currency, asking_price, trip_cost, note)
       values (p.id, p.full_name, p.car, btrim(p_origin), btrim(p_destination), p_origin_lat, p_origin_lng,
-        p_dest_lat, p_dest_lng, p_departs_at, p_seats, p_asking_price, p_trip_cost, nullif(btrim(p_note), ''))
+        p_dest_lat, p_dest_lng, p_departs_at, p_seats, p_currency, p_asking_price, p_trip_cost, nullif(btrim(p_note), ''))
       returning id into v_id;
     return v_id;
   end $$;
@@ -262,7 +236,7 @@ create function public.make_offer(p_trip bigint, p_seats int, p_price numeric)
   declare p public.profiles := private.my_profile(); t public.trips; v_id bigint;
   begin
     select * into t from public.trips where id = p_trip for update;
-    if not found or (t.practice_for is not null and t.practice_for <> p.id) then
+    if not found then
       raise exception 'That trip is no longer available.';
     end if;
     if t.driver_id = p.id then raise exception 'This is your own trip.'; end if;
@@ -279,7 +253,6 @@ create function public.make_offer(p_trip bigint, p_seats int, p_price numeric)
     insert into public.seat_requests (trip_id, rider_id, rider_name, seats, price)
       values (t.id, p.id, p.full_name, p_seats, p_price) returning id into v_id;
     insert into public.offers (request_id, made_by, price) values (v_id, 'rider', p_price);
-    if t.practice_for is not null then perform private.practice_reply(v_id); end if;
     return v_id;
   end $$;
 
@@ -315,7 +288,6 @@ create function public.answer_offer(p_request bigint, p_answer text, p_price num
       update public.seat_requests
         set price = p_price, turn = case when v_side = 'rider' then 'driver' else 'rider' end
         where id = r.id;
-      if t.practice_for is not null then perform private.practice_reply(r.id); end if;
     else
       raise exception 'Unknown answer.';
     end if;
@@ -398,49 +370,26 @@ create function public.trip_contacts(p_request bigint)
       and (select auth.uid()) in (r.rider_id, t.driver_id)
   $$;
 
--- ----------------------------------------------------- practice trips
--- One private trip with a simulated driver, so someone can learn how agreeing
--- a price works before dealing with a real person.
-
-create function public.start_practice() returns bigint
-  language plpgsql security definer set search_path = '' as $$
-  declare p public.profiles := private.my_profile(); v_id bigint;
-  begin
-    delete from public.trips where practice_for = p.id;
-    insert into public.trips (driver_name, car, origin, destination, origin_lat, origin_lng, dest_lat, dest_lng,
-        departs_at, seats_total, asking_price, trip_cost, note, practice_for)
-      values ('Practice owner', 'Simulated car', 'KNUST', 'Accra', 6.6745, -1.5716, 5.6037, -0.1870,
-        now() + interval '1 day', 3, 120, 320,
-        'This is a practice trip. The driver is simulated and nobody will be charged or picked up.', p.id)
-      returning id into v_id;
-    return v_id;
-  end $$;
-
-create function public.advance_practice(p_trip bigint) returns void
-  language plpgsql security definer set search_path = '' as $$
-  declare v_uid text := private.require_user(); t public.trips;
-  begin
-    select * into t from public.trips where id = p_trip and practice_for = v_uid for update;
-    if not found then raise exception 'That practice trip was not found.'; end if;
-    if not exists (select 1 from public.seat_requests where trip_id = t.id and status = 'agreed') then
-      raise exception 'Agree a price first.';
-    end if;
-    if t.status = 'open' then
-      update public.seat_requests set boarded_at = now() where trip_id = t.id and status = 'agreed';
-      update public.trips set status = 'departed' where id = t.id;
-    elsif t.status = 'departed' then
-      update public.trips set status = 'completed' where id = t.id;
-    end if;
-  end $$;
+-- What anyone may see before joining: where the next trips go, and in what car.
+-- No names, numbers, plates or notes.
+create function public.next_trips()
+  returns table (origin text, destination text, departs_at timestamptz, car text, currency text, asking_price numeric, seats_free int)
+  language sql stable security definer set search_path = '' as $$
+    select t.origin, t.destination, t.departs_at, t.car, t.currency, t.asking_price, t.seats_total - t.seats_taken
+    from public.trips t
+    where t.status = 'open' and t.departs_at > now() and t.seats_taken < t.seats_total
+    order by t.departs_at limit 6
+  $$;
+revoke execute on function public.next_trips() from public;
+grant execute on function public.next_trips() to anon, authenticated;
 
 do $$
 declare f text;
 begin
   foreach f in array array[
-    'post_trip(text,text,double precision,double precision,double precision,double precision,timestamptz,int,numeric,numeric,text)',
+    'post_trip(text,text,double precision,double precision,double precision,double precision,timestamptz,int,numeric,text,numeric,text)',
     'make_offer(bigint,int,numeric)', 'answer_offer(bigint,text,numeric)', 'leave_trip(bigint)',
-    'board_rider(bigint,text)', 'move_trip(bigint,text)', 'trip_contacts(bigint)',
-    'start_practice()', 'advance_practice(bigint)'] loop
+    'board_rider(bigint,text)', 'move_trip(bigint,text)', 'trip_contacts(bigint)'] loop
     execute format('revoke execute on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;

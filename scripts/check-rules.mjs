@@ -32,13 +32,14 @@ const anon = createClientFromEnv()
 const post = (b, over = {}) => b.rpc('post_trip', {
   p_origin: 'KNUST', p_destination: 'Accra', p_origin_lat: 6.6745, p_origin_lng: -1.5716,
   p_dest_lat: 5.6037, p_dest_lng: -0.187, p_departs_at: new Date(Date.now() + 864e5).toISOString(),
-  p_seats: 2, p_asking_price: 120, p_trip_cost: 240, ...over })
+  p_seats: 2, p_asking_price: 120, p_currency: 'GHS', p_trip_cost: 240, ...over })
 const offer = (b, trip, seats, price) => b.rpc('make_offer', { p_trip: trip, p_seats: seats, p_price: price })
 const answer = (b, id, a, price = null) => b.rpc('answer_offer', { p_request: id, p_answer: a, p_price: price })
 const one = async (b, table, col, id) => (await b.from(table).select('*').eq(col, id)).data?.[0]
 
 check('no car, no posting', (await post(ama)).error)
 check('departure in the past is refused', (await post(driver, { p_departs_at: '2020-01-01T00:00:00Z' })).error)
+check('a made-up currency is refused', (await post(driver, { p_currency: 'cedis' })).error)
 const trip = must(await post(driver))
 check('signed-in users see an open trip', !!(await one(ama, 'trips', 'id', trip)))
 check('signed-out visitors see no trips', !(await anon.from('trips').select('id')).data?.length)
@@ -92,15 +93,14 @@ check('and the rider can offer again', !(await offer(ama, t2, 1, 100)).error)
 must(await driver.rpc('move_trip', { p_trip: t2, p_to: 'cancelled' }))
 check('cancelling closes open offers', !(await ama.from('seat_requests').select('id').eq('trip_id', t2).eq('status', 'negotiating')).data.length)
 
-const pt = must(await ama.rpc('start_practice'))
-check('nobody else sees a practice trip', !(await one(kofi, 'trips', 'id', pt)))
-check('nobody else can join a practice trip', (await offer(kofi, pt, 1, 100)).error)
-const pr = must(await offer(ama, pt, 1, 70))
-check('practice driver meets halfway', Number((await one(ama, 'seat_requests', 'id', pr)).price) === 102)
-must(await answer(ama, pr, 'accept'))
-must(await ama.rpc('advance_practice', { p_trip: pt }))
-must(await ama.rpc('advance_practice', { p_trip: pt }))
-check('practice trip completes', (await one(ama, 'trips', 'id', pt)).status === 'completed')
+// What someone sees before joining: real trips, no names or notes.
+const t3 = must(await post(driver))
+const visitor = createClientFromEnv()
+const shown = await visitor.rpc('next_trips')
+check('visitors see the next trips', !shown.error && shown.data.length > 0, shown.error?.message)
+check('and nothing that identifies anyone', shown.data?.every((t) => Object.keys(t).sort().join() === 'asking_price,car,currency,departs_at,destination,origin,seats_free'))
+check('visitors cannot read trips directly', !(await visitor.from('trips').select('*')).data?.length)
+must(await driver.rpc('move_trip', { p_trip: t3, p_to: 'cancelled' }))
 
 console.log(failed ? `\n${failed} failed` : '\nAll checks passed')
 process.exit(failed ? 1 : 0)

@@ -1,29 +1,52 @@
-import { useState } from 'react'
+import { X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
-import { OwnerDisc } from '../components/Discs'
-import { Problem } from '../components/ui'
-import '../components/discs.css'
+import { Field, Flow, Meet, Pair, type Step } from '../components/Flow'
+import { CarField } from '../components/CarField'
+import { carOk } from '../lib/car'
+import { Logo, Mark } from '../components/Logo'
 import { backend, explain } from '../lib/backend'
-import { api, useAction } from '../lib/data'
+import { api, useAction, type Role } from '../lib/data'
 import { useSession } from '../lib/session'
 
-export function SignIn() {
-  const [params] = useSearchParams()
-  const [isNew, setIsNew] = useState(params.get('new') === '1')
-  const [f, setF] = useState({ name: '', phone: '', email: '', password: '' })
-  const [done, setDone] = useState(false)
-  const { uid, loading, reload } = useSession()
-  const { busy, error, act, setError } = useAction()
-  const from = (useLocation().state as { from?: string } | null)?.from ?? '/find'
-  if (!loading && (done || (uid && !busy))) return <Navigate to={from} replace />
+const mailOk = (s: string) => /^\S+@\S+\.\S{2,}$/.test(s.trim())
+const phoneOk = (s: string) => /^\+?[0-9 ]{7,20}$/.test(s.trim())
+const rest = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
+export function SignIn() {
+  const from = (useLocation().state as { from?: string } | null)?.from
+  const [params] = useSearchParams()
+  const [mode, setMode] = useState<'new' | 'in' | null>(params.get('new') === '1' ? 'new' : 'in')
+  const [at, setAt] = useState(0)
+  const [f, setF] = useState({ name: '', phone: '', email: '', password: '', car: '', plate: '' })
+  const [role, setRole] = useState<Role | null>(null)
+  const [see, setSee] = useState(false)
+  const [taken, setTaken] = useState(false)
+  const [hello, setHello] = useState('')
+  const [done, setDone] = useState(false)
+  const { uid, loading, reload, profile } = useSession()
+  const { busy, error, act, setError } = useAction()
+  const sheet = useRef<HTMLDialogElement>(null)
+  useEffect(() => { const d = sheet.current; if (!d) return; if (mode && !d.open) d.showModal(); if (!mode && d.open) d.close() }, [mode, loading])
+
+  const joined = mode === 'new'
+  if (!loading && (done || (uid && !busy))) {
+    const drives = (profile?.role ?? role) === 'driver'
+    return <Navigate to={from && !(joined && drives && from === '/find') ? from : drives ? (joined ? '/post' : '/mine') : '/find'} replace />
+  }
+
+  const open = (m: 'new' | 'in' | null) => { setMode(m); setAt(0); setError(null); setTaken(false) }
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => { setError(null); setTaken(false); setF({ ...f, [k]: e.target.value }) }
+  const first = f.name.trim().split(/\s+/)[0]
   const submit = () => act(async () => {
     const auth = backend().auth
     const email = f.email.trim()
-    if (isNew) {
+    if (joined) {
       const made = await auth.signUp.email({ email, password: f.password, name: f.name.trim() })
-      if (made.error) throw new Error(explain(made.error))
+      if (made.error) {
+        if (/ALREADY_EXISTS/.test((made.error as { code?: string }).code ?? '')) { setTaken(true); setAt(steps.findIndex((s) => s.key === 'email')) }
+        throw new Error(explain(made.error))
+      }
     }
     let { data } = await auth.getSession()
     if (!data?.session) {
@@ -33,30 +56,54 @@ export function SignIn() {
     }
     const id = data?.session?.user?.id
     if (!id) throw new Error('Your browser blocked the sign-in. Allow site data for Togethere and try again.')
-    if (isNew) await api.saveProfile({ id, full_name: f.name.trim(), phone: f.phone.trim(), car: null, plate: null })
+    if (joined) await api.saveProfile({ id, full_name: f.name.trim(), phone: f.phone.trim(), role: role ?? 'commuter', car: f.car.trim() || null, plate: f.plate.trim().toUpperCase() || null })
+    setHello(joined ? `You’re in, ${first}.` : 'Welcome back.')
     await reload()
+    await rest(1100)
     setDone(true)
   })
 
+  const long = f.password.length
+  const eye = <button type="button" className="fx-end" aria-pressed={see} onClick={() => setSee(!see)}>{see ? 'Hide' : 'Show'}</button>
+  const steps: Step[] = joined ? [
+    { key: 'role', title: 'What brings you here?', hint: 'Pick one to start. You can always do both.', ok: !!role,
+      body: <Pair label="What brings you here?" value={role} onPick={(v) => { setRole(v); setTimeout(() => setAt(1), 260) }} options={[['commuter', 'I need rides', 'Find a car going my way'], ['driver', 'I have a car', 'Fill my empty seats']]} /> },
+    { key: 'name', title: first.length > 1 ? `Hi, ${first}.` : 'What’s your name?', hint: 'People see this when you offer or share a ride.', ok: f.name.trim().length > 1,
+      body: <Field label="Your name" autoComplete="name" autoCapitalize="words" maxLength={80} count value={f.name} good={f.name.trim().length > 1} onChange={set('name')} /> },
+    { key: 'phone', title: 'Where can they reach you?', hint: 'Your number stays hidden until you both agree on a trip.', ok: phoneOk(f.phone),
+      body: <Field label="Phone number" type="tel" inputMode="tel" autoComplete="tel" value={f.phone} good={phoneOk(f.phone)} help="Numbers only, such as 024 123 4567." onChange={set('phone')} /> },
+    ...(role === 'driver' ? [{ key: 'car', title: 'What do you drive?', hint: 'Riders see the car straight away, and the plate once you agree.', ok: (!f.car && !f.plate.trim()) || (carOk(f.car) && f.plate.trim().length > 1), next: f.car || f.plate.trim() ? 'Continue' : 'Skip for now',
+      body: <><CarField value={f.car} onChange={(car) => set('car')({ target: { value: car } })} /><Field label="Number plate" maxLength={20} autoCapitalize="characters" value={f.plate} good={f.plate.trim().length > 3} onChange={set('plate')} /></> }] : []),
+    { key: 'email', title: 'What’s your email?', hint: 'You’ll use it to sign in.', ok: mailOk(f.email),
+      body: <><Field label="Email" type="email" inputMode="email" autoComplete="email" value={f.email} good={mailOk(f.email)} onChange={set('email')} />{taken && <button type="button" className="btn quiet" onClick={() => { open('in'); setAt(1) }}>Sign in with this email</button>}</> },
+    { key: 'password', title: 'Choose a password', hint: 'Longer is stronger. A few words together work well.', ok: long >= 8,
+      body: <><input type="email" className="sr" autoComplete="username" value={f.email} readOnly tabIndex={-1} aria-hidden="true" /><Field label="Password" type={see ? 'text' : 'password'} minLength={8} autoComplete="new-password" value={f.password} good={long >= 8} end={eye} onChange={set('password')}
+        help={long === 0 ? 'At least 8 characters.' : long < 8 ? `${8 - long} more to go.` : long < 12 ? 'Good.' : 'Strong.'} />
+        <div className={`meter ${long >= 8 ? 'enough' : ''}`} aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} className={i < long ? 'on' : ''} />)}</div></> },
+  ] : [
+    { key: 'in-email', title: 'Sign in to Togethere', ok: mailOk(f.email), next: 'Next', body: <Field label="Email" type="email" inputMode="email" autoComplete="username" value={f.email} good={mailOk(f.email)} onChange={set('email')} /> },
+    { key: 'in-password', title: 'Enter your password', hint: <>For {f.email.trim()}</>, ok: long > 0, body: <><input type="email" className="sr" autoComplete="username" value={f.email} readOnly tabIndex={-1} aria-hidden="true" /><Field label="Password" type={see ? 'text' : 'password'} minLength={8} autoComplete="current-password" value={f.password} end={eye} onChange={set('password')} /></> },
+  ]
+
   return (
     <div className="gate">
-      <Link to="/" className="brand">Togethere</Link>
-      <form onSubmit={(e) => { e.preventDefault(); void submit() }}>
-        <h1>{isNew ? 'Create your account' : 'Welcome back'}</h1>
-        {isNew && <>
-          <label>Your name<input required minLength={2} maxLength={80} autoComplete="name" value={f.name} onChange={set('name')} /></label>
-          <label>Phone number<input required type="tel" pattern="\+?[0-9 ]{7,20}" title="Digits only, such as 024 123 4567" autoComplete="tel" value={f.phone} onChange={set('phone')} />
-            <small>Shared only with people you agree a trip with.</small></label>
+      <Link to="/" className="brand"><Logo /></Link>
+      <div className="gate-art" aria-hidden="true"><Mark /></div>
+      <main className="gate-in">
+        <h1>Going somewhere?</h1>
+        <h2>Join today.</h2>
+        <button className="btn" onClick={() => open('new')}>Create account</button>
+        <small>We never take payments, and your number stays hidden until you agree a trip.</small>
+        <p>Already have an account?</p>
+        <button className="btn quiet" onClick={() => open('in')}>Sign in</button>
+      </main>
+      <dialog ref={sheet} className="sheet" aria-label={joined ? 'Create your account' : 'Sign in'} onCancel={(e) => { if (busy) e.preventDefault() }} onClose={() => setMode(null)}>
+        {hello ? <div className="hello" role="status"><Meet done={1} label="Done" /><h2>{hello}</h2></div> : <>
+          {at === 0 && <button type="button" className="sheet-x" aria-label="Close" onClick={() => open(null)}><X aria-hidden size={21} /></button>}
+          <Flow key={mode ?? 'none'} steps={steps} at={Math.min(at, steps.length - 1)} onAt={(n) => { setError(null); setAt(n) }} onDone={() => void submit()} busy={busy} error={error} finish={joined ? 'Create account' : 'Sign in'} />
+          {at === 0 && <p className="flow-swap">{joined ? 'Already have an account?' : 'New here?'} <button type="button" className="link" onClick={() => open(joined ? 'in' : 'new')}>{joined ? 'Sign in' : 'Create an account'}</button></p>}
         </>}
-        <label>Email<input required type="email" autoComplete="email" value={f.email} onChange={set('email')} /></label>
-        <label>Password<input required type="password" minLength={8} autoComplete={isNew ? 'new-password' : 'current-password'} value={f.password} onChange={set('password')} />
-          {isNew && <small>At least 8 characters.</small>}</label>
-        <Problem>{error}</Problem>
-        <button className="btn red wide" disabled={busy}>{busy ? 'One moment…' : isNew ? 'Create account' : 'Sign in'}</button>
-        <p>{isNew ? 'Already have an account?' : 'New here?'}{' '}
-          <button type="button" className="link" onClick={() => { setIsNew(!isNew); setError(null) }}>{isNew ? 'Sign in' : 'Create an account'}</button></p>
-      </form>
-      <div className="gate-art" aria-hidden="true"><span /><div><OwnerDisc /></div></div>
+      </dialog>
     </div>
   )
 }

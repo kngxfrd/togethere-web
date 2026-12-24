@@ -41,18 +41,18 @@ export function Stepper({ value, min, max, onChange, label }: {
   )
 }
 
-export function Chat({ messages, uid, onSay, busy }: {
-  messages: { id: number; sender_id: string; body: string }[]; uid: string; onSay: (s: string) => Promise<boolean>; busy: boolean
+export function Chat({ id, messages, uid, onSay, busy }: {
+  id: number; messages: { id: number; sender_id: string; body: string; created_at: string }[]; uid: string; onSay: (s: string) => Promise<boolean>; busy: boolean
 }) {
   const [text, setText] = useState('')
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight }) }, [messages.length])
   return (
-    <section className="chat">
+    <section className="chat" id={`chat-${id}`}>
       <h3>Sort out the pickup</h3>
       <div className="chat-log" ref={box} tabIndex={0} aria-label="Messages">
         {messages.length === 0 && <p className="hint">Say where you will be standing, or what you are wearing.</p>}
-        {messages.map((m) => <p key={m.id} className={m.sender_id === uid ? 'said me' : 'said'}>{m.body}</p>)}
+        {messages.map((m) => <p key={m.id} className={m.sender_id === uid ? 'said me' : 'said'}>{m.body}<time dateTime={m.created_at}>{new Date(m.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</time></p>)}
       </div>
       <form onSubmit={async (e) => { e.preventDefault(); if (text.trim() && await onSay(text.trim())) setText('') }}>
         <input value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} aria-label="Message" placeholder="Write a message" />

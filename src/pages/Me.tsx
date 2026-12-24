@@ -1,36 +1,84 @@
-import { useState } from 'react'
+import { useState, type InputHTMLAttributes } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Field } from '../components/Flow'
+import { Car } from '../components/Car'
+import { CarField } from '../components/CarField'
+import { carOk } from '../lib/car'
 import { Problem } from '../components/ui'
-import { api, useAction } from '../lib/data'
+import { Install } from '../lib/install'
+import { api, useAction, type Profile } from '../lib/data'
 import { useSession } from '../lib/session'
+
+/** Shows a detail; press it to change it, right where it is. */
+function Row({ label, value, empty, check, help, save, ...input }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value'> & {
+  label: string; value: string; empty: string; check: (v: string) => boolean; help?: string; save: (v: string) => Promise<unknown>
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const { busy, error, act, setError } = useAction()
+  if (draft === null) return <li><button type="button" className="row-show" onClick={() => setDraft(value)}><span><small>{label}</small><b>{value || empty}</b></span><i>{value ? 'Edit' : 'Add'}</i></button></li>
+  return (
+    <li><form className="row-edit" onSubmit={(e) => { e.preventDefault(); if (check(draft)) void act(() => save(draft.trim())).then((ok) => { if (ok) setDraft(null) }) }}>
+      <Field {...input} autoFocus label={label} value={draft} good={check(draft)} help={help} onChange={(e) => { setError(null); setDraft(e.target.value) }} onKeyDown={(e) => { if (e.key === 'Escape') setDraft(null) }} />
+      <Problem>{error}</Problem>
+      <div className="row"><button className="btn" disabled={busy || !check(draft)}>{busy ? 'Saving…' : 'Save'}</button><button type="button" className="btn quiet" onClick={() => setDraft(null)}>Cancel</button></div>
+    </form></li>
+  )
+}
+
+function CarRow({ value, save }: { value: string; save: (v: string) => Promise<unknown> }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const { busy, error, act } = useAction()
+  if (draft === null) return <li><button type="button" className="row-show" onClick={() => setDraft(value)}><span><small>Colour and model</small><b>{value || 'Not added yet'}</b></span><i>{value ? 'Edit' : 'Add'}</i></button></li>
+  return (
+    <li><form className="row-edit" onSubmit={(e) => { e.preventDefault(); void act(() => save(draft)).then((ok) => { if (ok) setDraft(null) }) }}>
+      <CarField value={draft} onChange={setDraft} /><Problem>{error}</Problem>
+      <div className="row"><button className="btn" disabled={busy || !carOk(draft)}>{busy ? 'Saving…' : 'Save'}</button><button type="button" className="btn quiet" onClick={() => setDraft(null)}>Cancel</button></div>
+    </form></li>
+  )
+}
 
 export function Me() {
   const { uid, profile, reload, signOut } = useSession()
-  const [f, setF] = useState({ full_name: profile?.full_name ?? '', phone: profile?.phone ?? '', car: profile?.car ?? '', plate: profile?.plate ?? '' })
-  const [saved, setSaved] = useState(false)
+  const [said, setSaid] = useState('')
   const { busy, error, act } = useAction()
   const go = useNavigate()
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => { setSaved(false); setF({ ...f, [k]: e.target.value }) }
+  const p: Profile = profile ?? { id: uid!, full_name: '', phone: '', role: 'commuter', car: null, plate: null }
+  // Signed in without a profile yet (a sign-up that was cut short): both are needed at once.
+  const [fresh, setFresh] = useState({ full_name: '', phone: '' })
+  const nameOk = (v: string) => v.trim().length > 1, phoneOk = (v: string) => /^\+?[0-9 ]{7,20}$/.test(v.trim())
+  const save = async (change: Partial<Profile>) => { await api.saveProfile({ ...p, ...change }); await reload(); setSaid('Saved') }
+  if (!profile) return (
+    <div className="page narrow"><h1>Nearly there</h1>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); void act(() => save({ full_name: fresh.full_name.trim(), phone: fresh.phone.trim() })) }}>
+        <Field label="Your name" autoComplete="name" value={fresh.full_name} good={nameOk(fresh.full_name)} onChange={(e) => setFresh({ ...fresh, full_name: e.target.value })} />
+        <Field label="Phone number" type="tel" autoComplete="tel" value={fresh.phone} good={phoneOk(fresh.phone)} help="Hidden until you agree a trip." onChange={(e) => setFresh({ ...fresh, phone: e.target.value })} />
+        <Problem>{error}</Problem><button className="btn wide" disabled={busy || !nameOk(fresh.full_name) || !phoneOk(fresh.phone)}>Save</button>
+      </form></div>
+  )
   return (
     <div className="page narrow">
       <h1>Me</h1>
-      <form className="stack" onSubmit={(e) => {
-        e.preventDefault()
-        void act(async () => {
-          await api.saveProfile({ id: uid!, full_name: f.full_name.trim(), phone: f.phone.trim(), car: f.car.trim() || null, plate: f.plate.trim().toUpperCase() || null })
-          await reload()
-        }).then(setSaved)
-      }}>
-        <label>Your name<input required minLength={2} maxLength={80} value={f.full_name} onChange={set('full_name')} autoComplete="name" /></label>
-        <label>Phone number<input required type="tel" pattern="\+?[0-9 ]{7,20}" title="Digits only, such as 024 123 4567" value={f.phone} onChange={set('phone')} autoComplete="tel" />
-          <small>Shared only with people you agree a trip with.</small></label>
-        <h2>Your car</h2>
-        <p className="hint">Only needed if you want to post trips. Riders see the car on the trip, and the plate once you agree.</p>
-        <label>Colour and model<input maxLength={60} value={f.car} onChange={set('car')} placeholder="Blue Toyota Vitz" /></label>
-        <label>Number plate<input maxLength={20} value={f.plate} onChange={set('plate')} placeholder="GT 1234-26" /></label>
-        <Problem>{error}</Problem>
-        <div className="row"><button className="btn red" disabled={busy}>Save</button>{saved && <span role="status" className="ok">Saved</span>}</div>
-      </form>
+      <div className="id-card"><i aria-hidden="true">{p.full_name.charAt(0).toUpperCase()}</i><div><b>{p.full_name}</b><span>{p.car ?? 'Riding with others'}</span></div>{p.plate && <span className="plate small">{p.plate}</span>}</div>
+      {p.car && <div className="id-car"><Car car={p.car} /></div>}
+      <section><h2>About you</h2>
+        <ul className="rows">
+          <Row label="Your name" value={p.full_name} empty="" maxLength={80} autoComplete="name" check={nameOk} save={(v) => save({ full_name: v })} />
+          <Row label="Phone number" type="tel" value={p.phone} empty="" autoComplete="tel" help="Shared only with people you agree a trip with." check={phoneOk} save={(v) => save({ phone: v })} />
+        </ul>
+        <div className="chips" role="group" aria-label="I mostly">{([['commuter', 'I mostly need rides'], ['driver', 'I mostly drive']] as const).map(([v, t]) => <button key={v} type="button" aria-pressed={p.role === v} disabled={busy} onClick={() => void act(() => save({ role: v }))}>{t}</button>)}</div>
+      </section>
+      <section><h2>Your car</h2>
+        <p className="hint">Riders see the car on your trips, and the plate once you agree.</p>
+        <ul className="rows">
+          <CarRow value={p.car ?? ''} save={(v) => save({ car: v })} />
+          <Row label="Number plate" value={p.plate ?? ''} empty="Not added yet" maxLength={20} autoCapitalize="characters" check={(v) => v.trim().length > 1} save={(v) => save({ plate: v.toUpperCase() })} />
+        </ul></section>
+      <Problem>{error}</Problem>
+      <p role="status" className="ok">{said}</p>
+      <section className="safety"><h2>Stay safe</h2>
+        <ul><li>Meet in a public place and match the number plate before you get in.</li><li>Open your trip and press “Share this trip” so someone you trust knows the plan.</li><li>Only read out your code once you are at the car.</li><li>Your phone number is hidden until you agree, and again once the trip ends.</li></ul></section>
+      <div><button type="button" className="btn quiet" onClick={() => go('/find', { state: { tour: true } })}>Take the tour again</button></div>
+      <Install />
       <hr />
       <button className="btn quiet" onClick={() => void signOut().then(() => go('/'))}>Sign out</button>
     </div>

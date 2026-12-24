@@ -1,0 +1,22 @@
+{
+  "name": "Togethere",
+  "short_name": "Togethere",
+  "description": "Share a car, anywhere. Agree a fare, then go.",
+  "id": "/",
+  "start_url": "/find",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffbe0b",
+  "theme_color": "#f6f6f4",
+  "categories": ["travel", "navigation"],
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Find a ride", "url": "/find" },
+    { "name": "Post a ride", "url": "/post" }
+  ]
+}

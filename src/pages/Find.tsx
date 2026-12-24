@@ -5,7 +5,7 @@ import { Car } from '../components/Car'
 import { Loader } from '../components/Loader'
 import { TripMap } from '../components/TripMap'
 import { Problem, Seats } from '../components/ui'
-import { api, clock, dayName, evenSplit, shortDay, usePoll, type SeatRequest, type Spot, type Trip } from '../lib/data'
+import { api, clock, dayName, shortDay, usePoll, type SeatRequest, type Spot, type Trip } from '../lib/data'
 import { guessCurrency, money } from '../lib/money'
 import { away, plain } from '../lib/places'
 import { label, NOWHERE, recent, remember, want, wanted, type Ends } from '../lib/wanted'
@@ -14,8 +14,8 @@ import '../components/car.css'
 
 type Order = 'soonest' | 'closest' | 'newest' | 'price' | 'seats'
 type Mine = 'all' | SeatRequest['status']
-const FILTERS: [Mine, string][] = [['all', 'All'], ['negotiating', 'Pending'], ['agreed', 'Accepted'], ['declined', 'Declined']]
-const BADGE: Record<SeatRequest['status'], string> = { negotiating: 'Pending', agreed: 'Accepted', declined: 'Declined', withdrawn: 'Pulled out' }
+const FILTERS: [Mine, string][] = [['all', 'All'], ['asked', 'Asked'], ['accepted', 'Accepted'], ['declined', 'Declined']]
+const BADGE: Record<SeatRequest['status'], string> = { asked: 'Asked', accepted: 'Accepted', declined: 'Declined', withdrawn: 'Pulled out' }
 
 const NEAR = 25, WIDE = 100 // km
 type End = Ends['from']
@@ -60,7 +60,7 @@ export default function Find() {
     const money = (t: Trip) => (t.currency === home ? '' : t.currency) // amounts only compare within one currency
     if (order === 'closest') list.sort((x, y) => { const p = gap(x), q = gap(y); return p.start + p.stop - q.start - q.stop })
     if (order === 'newest') list.sort((x, y) => y.id - x.id)
-    if (order === 'price') list.sort((x, y) => money(x).localeCompare(money(y)) || x.asking_price - y.asking_price)
+    if (order === 'price') list.sort((x, y) => money(x).localeCompare(money(y)) || x.price - y.price)
     if (order === 'seats') list.sort((x, y) => y.seats_total - y.seats_taken - (x.seats_total - x.seats_taken))
     return { trips: list, wide: placed && !close.length && list.length > 0 }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -85,7 +85,7 @@ export default function Find() {
         {(ends.from.name || ends.to.name) ? <p className="recent"><button type="button" onClick={() => change(NOWHERE)}>Clear search</button></p>
           : old.length > 0 && <p className="recent"><span>Recent</span>{old.map((r) => <button key={label(r)} type="button" onClick={() => change(r)}>{label(r)}</button>)}</p>}
         <div className="sift">
-          <div role="group" aria-label="Show trips by your offer">{FILTERS.map(([v, t]) => <button key={v} type="button" aria-pressed={mine === v} onClick={() => setMine(v)}>{t}</button>)}</div>
+          <div role="group" aria-label="Show trips by your request">{FILTERS.map(([v, t]) => <button key={v} type="button" aria-pressed={mine === v} onClick={() => setMine(v)}>{t}</button>)}</div>
           <select aria-label="Sort trips" value={order} onChange={(e) => setOrder(e.target.value as Order)}>
             <option value="soonest">Leaving soonest</option>{placed && <option value="closest">Closest first</option>}<option value="newest">Newest</option><option value="price">Lowest price</option><option value="seats">Most seats</option>
           </select>
@@ -105,14 +105,14 @@ export default function Find() {
             <h2 className="day">{day}</h2>
             <ul className="rides">
               {list.map((t) => {
-                const s = status.get(t.id), split = evenSplit(t)
+                const s = status.get(t.id)
                 return (
                   <li key={t.id} onMouseEnter={() => setHover(t.id)} onMouseLeave={() => setHover(null)}>
                     <Link to={`/trips/${t.id}`} className="ride" onFocus={() => setHover(t.id)} onBlur={() => setHover(null)}>
                       <span className="ride-car"><Car car={t.car} /></span>
                       <span className="ride-main"><time dateTime={t.departs_at}>{oneDay ? '' : `${shortDay(t.departs_at)}, `}{clock(t.departs_at)}</time><b>{t.destination}</b><span>from {t.origin}</span><span>{t.driver_id === uid ? 'You' : t.driver_name}, {t.car}</span>{placed && <span className="gap">{[from && `Leaves ${km(gap(t).start)} km from ${ends.from.title ?? ends.from.name}`, to && `${from ? 'arrives' : 'Arrives'} ${km(gap(t).stop)} km from ${ends.to.title ?? ends.to.name}`].filter(Boolean).join(', ')}</span>}
                         <span className="board-seats"><Seats total={t.seats_total} taken={t.seats_taken} />{t.seats_taken >= t.seats_total && <em className="tag-declined">Full</em>}{s && <em className={`tag-${s}`}>{BADGE[s]}</em>}</span></span>
-                      <span className="board-price"><b>{money(t.asking_price, t.currency)}</b>{split && <span>even split {money(split, t.currency)}</span>}</span>
+                      <span className="board-price"><b>{money(t.price, t.currency)}</b><span>a seat</span></span>
                     </Link>
                   </li>
                 )

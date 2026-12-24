@@ -68,11 +68,11 @@ export function SignIn() {
   const steps: Step[] = joined ? [
     { key: 'role', title: 'What brings you here?', hint: 'Pick one to start. You can always do both.', ok: !!role,
       body: <Pair label="What brings you here?" value={role} onPick={(v) => { setRole(v); setTimeout(() => setAt(1), 260) }} options={[['commuter', 'I need rides', 'Find a car going my way'], ['driver', 'I have a car', 'Fill my empty seats']]} /> },
-    { key: 'name', title: first.length > 1 ? `Hi, ${first}.` : 'What’s your name?', hint: 'People see this when you offer or share a ride.', ok: f.name.trim().length > 1,
+    { key: 'name', title: first.length > 1 ? `Hi, ${first}.` : 'What’s your name?', hint: 'People see this when you ask for a seat or share a ride.', ok: f.name.trim().length > 1,
       body: <Field label="Your name" autoComplete="name" autoCapitalize="words" maxLength={80} count value={f.name} good={f.name.trim().length > 1} onChange={set('name')} /> },
-    { key: 'phone', title: 'Where can they reach you?', hint: 'Your number stays hidden until you both agree on a trip.', ok: phoneOk(f.phone),
+    { key: 'phone', title: 'Where can they reach you?', hint: 'Your number stays hidden until the driver says yes.', ok: phoneOk(f.phone),
       body: <Field label="Phone number" type="tel" inputMode="tel" autoComplete="tel" value={f.phone} good={phoneOk(f.phone)} help="Numbers only, such as 024 123 4567." onChange={set('phone')} /> },
-    ...(role === 'driver' ? [{ key: 'car', title: 'What do you drive?', hint: 'Riders see the car straight away, and the plate once you agree.', ok: (!f.car && !f.plate.trim()) || (carOk(f.car) && f.plate.trim().length > 1), next: f.car || f.plate.trim() ? 'Continue' : 'Skip for now',
+    ...(role === 'driver' ? [{ key: 'car', title: 'What do you drive?', hint: 'Riders see the car straight away, and the plate once you say yes to them.', ok: (!f.car && !f.plate.trim()) || (carOk(f.car) && f.plate.trim().length > 1), next: f.car || f.plate.trim() ? 'Continue' : 'Skip for now',
       body: <><CarField value={f.car} onChange={(car) => set('car')({ target: { value: car } })} /><Field label="Number plate" maxLength={20} autoCapitalize="characters" value={f.plate} good={f.plate.trim().length > 3} onChange={set('plate')} /></> }] : []),
     { key: 'email', title: 'What’s your email?', hint: 'You’ll use it to sign in.', ok: mailOk(f.email),
       body: <><Field label="Email" type="email" inputMode="email" autoComplete="email" value={f.email} good={mailOk(f.email)} onChange={set('email')} />{taken && <button type="button" className="btn quiet" onClick={() => { open('in'); setAt(1) }}>Sign in with this email</button>}</> },
@@ -93,7 +93,7 @@ export function SignIn() {
         <h1>Going somewhere?</h1>
         <h2>Join today.</h2>
         <button className="btn" onClick={() => open('new')}>Create account</button>
-        <small>We never take payments, and your number stays hidden until you agree a trip.</small>
+        <small>We never take payments, and your number stays hidden until a ride is confirmed.</small>
         <p>Already have an account?</p>
         <button className="btn quiet" onClick={() => open('in')}>Sign in</button>
       </main>

@@ -15,16 +15,16 @@ const RIDING = (name: string): Stop[] => [
   { title: `Welcome, ${name}.`, say: 'Here is how to get a ride. It takes half a minute.' },
   { at: '.seek', title: 'Say where you’re going', say: 'Type your area, street or school. You will see rides that start and end near you.' },
   { at: '.rides li, .empty', title: 'Know the car before it comes', say: 'Each ride is drawn in the car’s real colour and shape, so you know what to look for at the pickup.' },
-  { at: nav('/mine'), title: 'Follow your offers', say: 'Offer what you would pay. The owner’s answer shows up here, and so does your boarding code once you agree.' },
-  { at: nav('/chats'), title: 'Plan the pickup', say: 'You can chat as soon as you both agree. Phone numbers open up then too.' },
-  { at: nav('/post'), title: 'Driving somewhere yourself?', say: 'Share your empty seats and split the cost of the trip.' },
+  { at: nav('/mine'), title: 'Ask for a seat', say: 'The driver sets the price. Ask, and their answer shows up here, with your boarding code.' },
+  { at: nav('/chats'), title: 'Get to know each other', say: 'A chat opens as soon as you ask, so you can build trust and choose where to meet.' },
+  { at: nav('/post'), title: 'Driving somewhere yourself?', say: 'Fill your empty seats and earn from a trip you’re making anyway.' },
   { at: nav('/me'), title: 'That’s it', say: 'Your details live here, and you can take this tour again whenever you like.' },
 ]
 const DRIVING = (name: string): Stop[] => [
   { title: `Welcome, ${name}.`, say: 'Here is how to fill your empty seats. It takes half a minute.' },
-  { at: '.flow, .seek', title: 'Post a trip you’re already making', say: 'Route, time, seats and price, one question at a time. We suggest a fair price from what the trip costs you.' },
-  { at: nav('/mine'), title: 'Offers land here', say: 'Take an offer, answer with your own price, or pass. Nothing is booked until you both agree.' },
-  { at: nav('/chats'), title: 'Plan the pickup', say: 'You can chat as soon as you both agree. Then check riders in with the code they read out.' },
+  { at: '.flow, .seek', title: 'Post a trip you’re already making', say: 'Route, time, seats and your price, one question at a time.' },
+  { at: nav('/mine'), title: 'Requests land here', say: 'See who would like to ride, then say yes or not this time. Nothing is booked until you do.' },
+  { at: nav('/chats'), title: 'Talk before you say yes', say: 'Get to know each rider and pick a meeting point. At pickup, check them in with the code they read out.' },
   { at: nav('/find'), title: 'Need a ride yourself?', say: 'Leave the car at home and join someone going your way.' },
   { at: nav('/me'), title: 'That’s it', say: 'Change your car or its colour here, and take this tour again whenever you like.' },
 ]

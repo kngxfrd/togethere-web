@@ -67,30 +67,6 @@ textarea { resize: vertical; }
 .install p { flex: 1 1 15rem; }
 .wait { max-width: 34rem; margin: 18vh auto 0; padding: 0 1.5rem; display: grid; gap: 1rem; justify-items: start; }
 
-/* a price between two people */
-.meet { position: relative; height: 224px; border-radius: var(--card); background: #fff; overflow: hidden; }
-.meet-line { position: absolute; left: 0; right: 0; top: 146px; height: 1px; background: var(--ink); }
-.meet-who { position: absolute; left: var(--at); top: 118px; width: 56px; margin-left: -28px; z-index: 2; pointer-events: none; transition: left .6s cubic-bezier(.2, 1.3, .4, 1), margin .6s cubic-bezier(.2, 1.3, .4, 1); }
-.meet:has(.meet-range:active) .meet-who { transition: none; }
-.meet-who strong { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--yellow); color: var(--ink); font-size: 1.2rem; font-weight: 700; box-shadow: 0 0 0 5px #fff; }
-.meet-who.driver strong { background: var(--ink); color: #fff; }
-.meet-price { position: absolute; bottom: calc(100% + 14px); display: grid; white-space: nowrap; line-height: 1.1; }
-.meet-price b { font-size: 1.4rem; font-weight: 700; font-stretch: 118%; letter-spacing: -.045em; }
-.meet-price small { font-size: .875rem; color: var(--soft); }
-.meet-who.rider .meet-price { right: 14px; text-align: right; } .meet-who.driver .meet-price { left: 14px; }
-.meet-past { position: absolute; left: var(--at); top: 141px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #f3dfa5; box-shadow: 0 0 0 3px #fff; }
-.meet-past.driver { background: #c9c9cd; }
-.meet-split { position: absolute; left: var(--at); top: 147px; width: 1px; height: 44px; background: var(--ink); z-index: 1; }
-.meet-split span { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); padding: .22rem .7rem .24rem; border-radius: 99px; background: var(--fill); font-size: .8125rem; font-weight: 500; white-space: nowrap; }
-.meet-range { position: absolute; z-index: 3; left: calc(14% - 28px); width: calc(72% + 56px); top: 118px; height: 56px; min-height: 0; margin: 0; padding: 0; border: 0; background: none; appearance: none; cursor: grab; }
-.meet-range:active { cursor: grabbing; }
-.meet-range::-webkit-slider-thumb { appearance: none; width: 56px; height: 56px; border-radius: 50%; background: none; box-shadow: inset 0 0 0 2px var(--ink); }
-.meet-range::-moz-range-thumb { width: 56px; height: 56px; border: 2px solid var(--ink); border-radius: 50%; background: none; }
-.meet .meet-range:focus-visible { outline: none; box-shadow: none; } .meet-range:focus-visible::-webkit-slider-thumb { box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 4px var(--ink); }
-.is-agreed { background: var(--yellow); } .is-agreed small { color: var(--ink); } .is-agreed .meet-split, .is-agreed .meet-past, .is-agreed .driver .meet-price { display: none; }
-.is-agreed .rider { margin-left: -57px; } .is-agreed .driver { margin-left: 1px; } .is-agreed .rider strong { border-bottom-right-radius: 4px; background: #fff; } .is-agreed .driver strong { border-bottom-left-radius: 4px; } .is-agreed .meet-who strong { box-shadow: none; }
-.is-agreed .rider .meet-price { right: auto; left: 57px; transform: translateX(-50%); text-align: center; } .is-agreed .meet-price b { font-size: 2.25rem; }
-
 /* sign in */
 .brand { font-size: 1.2rem; font-weight: 700; font-stretch: 118%; line-height: 1; letter-spacing: -.04em; color: var(--ink); text-decoration: none; }
 /* the mark's two halves come together */
@@ -147,8 +123,8 @@ a:hover > .logo .mark-l { transform: translateX(-4px); } a:hover > .logo .mark-r
 .placard-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 2rem; margin-top: 1.2rem; padding-top: .9rem; border-top: 1px solid var(--line); }
 .note { max-width: 62ch; font-size: 1.0625rem; }
 .deal > * { min-width: 0; }
-.bargain, .offer { display: grid; gap: .9rem; }
-.offer + .offer { padding-top: 1.75rem; border-top: 1px solid var(--line); }
+.request { display: grid; gap: .9rem; }
+.request + .request { padding-top: 1.75rem; border-top: 1px solid var(--line); }
 .turn-line { font-weight: 500; font-size: 1.0625rem; }
 .big-line { font: 700 1.4rem/1.2 var(--sans); font-stretch: var(--wide); letter-spacing: -.045em; }
 .code { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem 2rem; padding: 1.4rem; background: var(--ink); color: #fff; border-radius: var(--card); }
@@ -185,7 +161,6 @@ a:hover > .logo .mark-l { transform: translateX(-4px); } a:hover > .logo .mark-r
 
 @media (max-width: 800px) {
   .gate { grid-template-columns: 1fr; } .gate-art { display: none; }
-  .meet-who.rider .meet-price b, .meet-who.driver .meet-price b { font-size: 1.25rem; } .is-agreed .meet-who.rider .meet-price b { font-size: 2rem; }
   .bar { height: 56px; }
   .bar nav { position: fixed; z-index: 1100; inset: auto 0 0; justify-content: space-around; padding: .35rem .5rem calc(.35rem + env(safe-area-inset-bottom)); background: var(--haze); border-top: 1px solid var(--line); }
   .bar nav a { flex: 1; flex-direction: column; justify-content: center; gap: .1rem; min-height: 50px; padding: .2rem; border-radius: var(--r); font-size: .8rem; } .bar nav svg { width: 20px; height: 20px; }
@@ -212,7 +187,7 @@ select { padding-right: 2.4rem; background: #fff url("data:image/svg+xml,%3Csvg 
 .recent button, .sift button { min-height: var(--sm); padding: 0 .85rem; border: 0; border-radius: 99px; background: none; color: inherit; font: inherit; font-weight: 500; cursor: pointer; font-size: .875rem; box-shadow: inset 0 0 0 1px var(--line); } .sift button[aria-pressed=true] { background: var(--ink); color: #fff; box-shadow: none; }
 .sift { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .6rem; } .sift > div { display: flex; flex-wrap: wrap; gap: .35rem; } .sift select { width: auto; min-height: var(--sm); padding-block: 0; border-radius: 99px; font-size: .875rem; border-color: var(--line); }
 .board-seats { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-[class^=tag-] { padding: .12rem .6rem; border-radius: 99px; background: var(--fill); font-size: .8125rem; font-style: normal; font-weight: 500; white-space: nowrap; } .tag-negotiating { background: var(--yellow) !important; } .tag-agreed { background: #cfeedd !important; color: #0d4a2c; } .tag-declined { background: #fbd9d0 !important; color: #7c2410; }
+[class^=tag-] { padding: .12rem .6rem; border-radius: 99px; background: var(--fill); font-size: .8125rem; font-style: normal; font-weight: 500; white-space: nowrap; } .tag-asked { background: var(--yellow) !important; } .tag-accepted { background: #cfeedd !important; color: #0d4a2c; } .tag-declined { background: #fbd9d0 !important; color: #7c2410; }
 .riders { margin: 0 0 1.1rem 5.75rem; padding: 0; list-style: none; } .riders li { display: flex; align-items: center; gap: .8rem; padding: .4rem 0; border: 0 !important; } .riders li span:first-child { flex: 1; }
 .asks, .talks { margin: .8rem 0 0; padding: 0; list-style: none; } .asks { display: grid; gap: .8rem; } .asks li { display: grid; gap: .9rem; padding: 1.3rem; border-radius: var(--card); background: #fff; } .asks p { margin: 0; font-size: 1.0625rem; } .asks p span { display: block; font-size: .9375rem; color: var(--soft); }
 .asks .link { min-height: 44px; padding: 0 .5rem; color: var(--ink); }
@@ -231,6 +206,9 @@ select { padding-right: 2.4rem; background: #fff url("data:image/svg+xml,%3Csvg 
 @media (pointer: coarse) { .brand, .link { min-height: 44px; display: inline-flex; align-items: center; } }
 @media (max-width: 480px) { .seek { grid-template-columns: minmax(0, 1fr); } }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-@media (max-width: 480px) { .meet-price b { font-stretch: 108%; } .meet-price small { font-size: .8125rem; } .meet-who.driver .meet-price { left: -14px; } .meet-who.rider .meet-price { right: -14px; } .is-agreed .rider .meet-price { right: auto; left: 57px; } }
 /* iPhones zoom the page when a text box is smaller than 16px */
 @media (pointer: coarse) { :is(input, textarea, select, .fx-box input):not([type=range]) { font-size: max(16px, 1rem); } }
+
+/* asking for a seat, and talking first */
+.seat-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .7rem; } .seat-price b { font: 700 clamp(2rem, 5vw, 2.75rem)/1 var(--sans); font-stretch: var(--wide); letter-spacing: -.055em; } .seat-price span { color: var(--soft); }
+.ideas { display: flex; flex-wrap: wrap; gap: .4rem; } .ideas button { min-height: var(--sm); padding: .3rem .85rem; border: 0; border-radius: 17px 17px 17px 4px; background: var(--fill); color: inherit; font: 500 .875rem/1.25 var(--sans); text-align: left; cursor: pointer; transition: background .2s; } .ideas button:hover { background: var(--yellow); }

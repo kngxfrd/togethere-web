@@ -4,7 +4,6 @@ import { BrowserRouter } from 'react-router-dom'
 import '@fontsource-variable/mona-sans/wdth.css'
 import './fonts/currency.css'
 import './styles.css'
-import './scrollbar.css'
 import { App } from './App'
 import { SessionProvider } from './lib/session'
 

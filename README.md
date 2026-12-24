@@ -1,8 +1,8 @@
 # Togethere
 
-Share a car, anywhere. Car owners post trips they are already making, commuters offer a price for a seat, and both sides agree before anyone sets off.
+Cars set off every day with empty seats while buses and shared cars are full. Togethere puts the two together: drivers post trips they are already making, riders going the same way ask for a seat, and they chat before they travel.
 
-Bargaining is the heart of it, so the app draws it as two people closing a gap. The rider sits on the left at their offer, the car owner on the right at theirs, and every answer brings them closer until they agree. A marker shows an even split of the trip's cost.
+It is meant to take pressure off public transport, move more people in the cars already on the road, let drivers earn from seats that would sit empty, and help people meet others who travel their way. The driver sets one price per seat. Riders see it before they ask, and there is no bargaining.
 
 Built for the AWS "Amplify Your Ideas" hackathon with the new AWS Amplify (Gen 3).
 
@@ -12,9 +12,9 @@ It works in any country. Place search answers from a built-in list first (about 
 
 ## How a trip works
 
-1. A driver adds a car and posts a trip: places, time, seats, asking price, and optionally what the trip costs.
-2. A rider drags to a price and offers it. The two sides take turns to accept, counter or decline.
-3. Agreeing takes the seat and opens chat, phone numbers and the number plate.
+1. A driver adds a car and posts a trip: places, time, seats and the price of a seat.
+2. A rider asks for a seat. That opens a private chat, so they can get to know each other and choose a meeting point.
+3. The driver says yes or no. A yes takes the seat and shares phone numbers and the number plate.
 4. At pickup the rider reads out a four-digit code, and the driver checks them in.
 5. The driver sets off, then marks the trip as arrived.
 
@@ -44,7 +44,7 @@ The app name in `amplify.jsonc` becomes the web address. Change `name` if you wa
 
 ## Check the rules
 
-`scripts/check-rules.mjs` signs up four test users and tries to break the rules: reading another rider's price, accepting your own offer, taking a seat that has gone, guessing at a boarding code. Run it against the local stack or preview, never production.
+`scripts/check-rules.mjs` signs up four test users and tries to break the rules: naming your own price, reading someone else's chat, accepting your own request, taking a seat that has gone, guessing at a boarding code. Run it against the local stack or preview, never production.
 
 ```bash
 AMPLIFY_BACKEND_URL=<address> AMPLIFY_BACKEND_PUBLISHABLE_KEY=<key> \
@@ -66,17 +66,16 @@ It prints each test user. Remove them afterwards with `aws amplifygen3 local bac
 | First-time tour | `src/components/Tour.tsx` |
 | Step-by-step forms: joining, posting, boarding codes | `src/components/Flow.tsx` |
 | Place search | `src/components/PlaceInput.tsx`, `src/lib/places.ts`, `src/lib/geocode.ts` |
-| The bargaining line | `src/components/MeetLine.tsx` |
 | Tables, access rules and trip logic | `migrations/` |
 | Hosting and sign-in settings | `amplify.jsonc` |
 
-There is no server code. The browser talks to Amplify's Data API as the signed-in user, and Postgres row level security decides which rows that user can read. Anything that changes a trip, an offer or a seat is a Postgres function that locks the trip first, so two riders cannot both get the last seat.
+There is no server code. The browser talks to Amplify's Data API as the signed-in user, and Postgres row level security decides which rows that user can read. Anything that changes a trip, a request or a seat is a Postgres function that locks the trip first, so two riders cannot both get the last seat.
 
 | Data | Who can read it |
 |---|---|
 | Open trips | Anyone signed in |
-| An offer and its history | That rider and that driver |
-| Phone number, plate, chat | The two people who agreed |
+| A seat request and its chat | That rider and that driver |
+| Phone number and plate | The two of them, once the driver says yes |
 | Boarding code | The rider only |
 
 ## Known limits

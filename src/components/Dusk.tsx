@@ -23,7 +23,7 @@ function frame(w: number, h: number) {
   return { W, H, left, top, W2, H2, left2, top2, gx: left + OUT.glass.x * W, gy: top + OUT.glass.y * H, sx: left2 + IN.sun.x * W2, sy: top2 + IN.sun.y * H2 }
 }
 
-/** The opening shot. Two people agree outside; scroll, and the camera goes in through the
+/** The opening shot. Two people meet outside; scroll, and the camera goes in through the
     window and rides with them, until the sun fills the screen and becomes the next section. */
 export function Dusk({ view: { w, h }, children, foot }: { view: { w: number; h: number }; children: ReactNode; foot: ReactNode }) {
   const still = useReducedMotion()

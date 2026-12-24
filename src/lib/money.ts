@@ -15,8 +15,6 @@ export function money(n: number, currency: string) {
 }
 
 /** A sensible amount to move by: 0.1 at 3, 1 at 80, 100 at 25,000. */
-export const stepOf = (n: number) => (n < 5 ? 0.1 : n < 20 ? 0.5 : n < 1000 ? 1 : n < 10_000 ? 10 : n < 100_000 ? 100 : 1000)
-export const tidy = (n: number) => { const s = stepOf(n); return Math.max(0.1, Math.round(Math.round(n / s) * s * 100) / 100) }
 
 const names = new Intl.DisplayNames('en', { type: 'currency' })
 export const CURRENCIES = Object.keys(USED_IN).map((code) => ({ code, name: names.of(code) ?? code })).sort((a, b) => a.name.localeCompare(b.name))

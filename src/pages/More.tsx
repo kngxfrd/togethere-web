@@ -17,21 +17,23 @@ function Reveal({ children, className, delay = 0 }: { children: ReactNode; class
 }
 
 const STAGES = [
-  { when: 'Before you agree', see: ['First name and surname', 'Colour and model of the car', 'Asking price and the even split', 'Seats left and any note'], hid: 'Phone numbers and the number plate stay private.' },
-  { when: 'Once you agree', see: ['Each other’s phone number', 'The car’s number plate', 'A private chat to plan the pickup'], hid: 'Nobody else can see your price or your messages.' },
+  { when: 'Before you ask', see: ['The driver’s name', 'Colour and model of the car', 'The price of a seat', 'Seats left and any note'], hid: 'Phone numbers and the number plate stay private.' },
+  { when: 'Once you ask', see: ['A private chat opens', 'Get to know each other', 'Pick a meeting point'], hid: 'Nobody else can read it, and either of you can stop.' },
+  { when: 'When the driver says yes', see: ['Your seat is saved', 'Each other’s phone number', 'The car’s number plate'], hid: 'Numbers close again when the trip ends.' },
   { when: 'At pickup', see: ['The rider reads out a four-digit code', 'The owner types it in to check them in', 'The car sets off once someone is aboard'], hid: 'Only the rider sees the code, never the owner.' },
 ]
 
 const FAQ: [string, string][] = [
   ['Which countries does it work in?', 'Any of them. Search for an area, street, school or landmark, or drop a pin on the map. Each trip is priced in the currency its owner chooses, and we suggest the local one.'],
   ['How do I pay?', 'You pay the car owner directly, in whatever way you both choose. Togethere does not take payments, hold money or add a fee.'],
-  ['How is the even split worked out?', 'The owner enters what the trip costs in fuel and tolls. Togethere divides it by everyone in the car, the owner included. A GH₵320 trip with three riders is GH₵80 each. It works the same in any currency. It is a guide, and you are both free to agree on something else.'],
-  ['What if my offer is too low?', 'The owner can accept, answer with another price, or pass. Then it is your turn. Either of you can walk away at any point, and you can try again with a new offer.'],
-  ['Can I give up my seat?', 'Yes, until the owner checks you in. The seat goes straight back on sale for someone else.'],
-  ['What happens if the owner cancels?', 'The trip shows as cancelled on your trips page and any open offers close. You have not paid anything through Togethere, so there is nothing to refund.'],
+  ['Who sets the price?', 'The driver. They set one price per seat when they post the trip, and everyone sees it before asking. There is no bargaining.'],
+  ['Can I talk to the driver first?', 'Yes. Asking for a seat opens a private chat, before anything is booked. Use it to get to know each other, ask about bags or stops, and choose where to meet.'],
+  ['How does this help with traffic?', 'The car is making the trip anyway. Each seat that gets filled moves one more person without putting another vehicle on the road or another person in the queue.'],
+  ['Can I give up my seat?', 'Yes, until the driver checks you in. The seat goes straight back on sale for someone else.'],
+  ['What happens if the owner cancels?', 'The trip shows as cancelled on your trips page and any open requests close. You have not paid anything through Togethere, so there is nothing to refund.'],
   ['Who can post a ride?', 'Anyone with a car of their own. Add the colour, model and number plate to your profile, then post a trip up to 60 days ahead with one to eight seats.'],
   ['Do you check drivers?', 'No. We do not check licences, insurance or identity. Meet in a public place, match the number plate, and tell someone where you are going.'],
-  ['Is sharing the cost allowed where I live?', 'Rules differ from country to country, and some insurers limit what riders may pay. Car owners should check both before they post.'],
+  ['Can I charge riders where I live?', 'Rules differ from country to country. Some places need a permit once you earn more than the trip costs you, and some insurers do not cover paid riders. Check both before you post.'],
   ['Is it hard to use?', 'No. The first time you sign in, a short tour shows you round the screen. You can take it again from the Me page.'],
 ]
 
@@ -52,29 +54,41 @@ function Leaving({ doors }: { doors: Doors }) {
         <li key={i}><Link className="leaving" to={doors.find} state={doors.findState} onClick={() => want({ from: { name: t.origin }, to: { name: t.destination } })}>
           <span className="leaving-car"><Car car={t.car} /></span>
           <span className="leaving-way"><b>{t.origin} <span>to</span> {t.destination}</b><small>{shortDay(t.departs_at)} at {clock(t.departs_at)}, {t.seats_free} {t.seats_free === 1 ? 'seat' : 'seats'} left</small></span>
-          <strong>{money(t.asking_price, t.currency)}</strong>
+          <strong>{money(t.price, t.currency)}</strong>
         </Link></li>))}</ul>
         : <div className="leaving-none"><div className="leaving-car"><Car car="Yellow Hatchback" /></div><div><p>{trips ? 'No rides are posted right now. If you’re driving somewhere, yours could be the first.' : 'Looking for rides…'}</p><Go to={doors.post} state={doors.postState}>Post a ride</Go></div></div>}
     </section>
   )
 }
 
+const WHY = [
+  ['Less pressure on public transport', 'Buses and shared cars fill up at the same hours every day. Each rider in a private car leaves a place for someone else.'],
+  ['Fewer cars for the same journeys', 'Four people in one car take up the road space of one. That is space back for everyone behind them.'],
+  ['Money for the driver', 'The fuel is already paid for. Riders who come along pay for their seats, straight to the person driving.'],
+  ['People you would not have met', 'Classmates, neighbours, someone from the next town. A long road is shorter with company.'],
+]
+
 export function More({ doors }: { doors: Doors }) {
   const [open, setOpen] = useState(0)
   return (
     <>
+      <section className="why" id="why">
+        <Reveal><h2>The seats are already on the road.</h2></Reveal>
+        <dl>{WHY.map(([t, d], i) => <Reveal key={t} delay={(i % 2) * 0.1}><dt>{t}</dt><dd>{d}</dd></Reveal>)}</dl>
+      </section>
+
       <section className="sides" id="sides">
         <Reveal><h2>Which seat is yours?</h2></Reveal>
         <div className="sides-two">
           <Reveal className="side">
             <h3>I need a ride</h3>
-            <ul><li>See who is going your way, and when</li><li>Name the price you would pay</li><li>Book one seat, or several together</li><li>Get the plate and phone number once you agree</li></ul>
+            <ul><li>See who is going your way, and when</li><li>Know the price before you ask</li><li>Chat with the driver first</li><li>Meet people who travel your way</li></ul>
             <Go to={doors.find} state={doors.findState}>Find a ride</Go>
             <SeatPlan mine={3} />
           </Reveal>
           <Reveal className="side own" delay={0.1}>
             <h3>I have a car</h3>
-            <ul><li>Share a trip you are already making</li><li>Start from an even split of the cost</li><li>Choose which offers to take</li><li>Check each rider in with their code</li></ul>
+            <ul><li>Share a trip you are already making</li><li>Earn from seats that would sit empty</li><li>Talk to riders, then choose who comes</li><li>Have company on the road</li></ul>
             <Go to={doors.post} state={doors.postState} dark>Post a ride</Go>
             <SeatPlan mine={0} />
           </Reveal>

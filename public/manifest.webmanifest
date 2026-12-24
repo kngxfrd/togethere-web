@@ -1,7 +1,7 @@
 {
   "name": "Togethere",
   "short_name": "Togethere",
-  "description": "Share a car, anywhere. Agree a fare, then go.",
+  "description": "Find someone going your way, chat first, and share the road.",
   "id": "/",
   "start_url": "/find",
   "scope": "/",

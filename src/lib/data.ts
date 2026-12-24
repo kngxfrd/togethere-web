@@ -1,23 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { backend, explain } from './backend'
-import { tidy } from './money'
 
 export type Trip = {
   id: number; driver_id: string; driver_name: string; car: string
   origin: string; destination: string
   origin_lat: number; origin_lng: number; dest_lat: number; dest_lng: number
   departs_at: string; seats_total: number; seats_taken: number
-  currency: string; asking_price: number; trip_cost: number | null; note: string | null
+  currency: string; price: number; note: string | null
   status: 'open' | 'departed' | 'completed' | 'cancelled'
 }
-export type Next = Pick<Trip, 'origin' | 'destination' | 'departs_at' | 'car' | 'currency' | 'asking_price'> & { seats_free: number }
+export type Next = Pick<Trip, 'origin' | 'destination' | 'departs_at' | 'car' | 'currency' | 'price'> & { seats_free: number }
 export type Spot = { lat: number; lng: number }
-export type Side = 'rider' | 'driver'
 export type SeatRequest = {
   id: number; trip_id: number; rider_id: string; rider_name: string; seats: number; price: number
-  turn: Side; status: 'negotiating' | 'agreed' | 'declined' | 'withdrawn'; boarded_at: string | null
+  status: 'asked' | 'accepted' | 'declined' | 'withdrawn'; boarded_at: string | null
 }
-export type Offer = { id: number; request_id: number; made_by: Side; price: number }
 export type Message = { id: number; request_id: number; sender_id: string; body: string; created_at: string }
 export type Contact = { full_name: string; phone: string; car: string | null; plate: string | null }
 export type Role = 'commuter' | 'driver'
@@ -50,8 +47,6 @@ export const api = {
     take<SeatRequest[]>(backend().from('seat_requests').select('*').eq('trip_id', trip).order('id')),
   requestsForTrips: (ids: number[]) =>
     take<SeatRequest[]>(backend().from('seat_requests').select('*').in('trip_id', ids)),
-  offers: (ids: number[]) =>
-    take<Offer[]>(backend().from('offers').select('id, request_id, made_by, price').in('request_id', ids).order('id')),
   code: async (request: number) =>
     (await take<{ code: string } | null>(backend().from('boarding_codes').select('code').eq('request_id', request).maybeSingle()))?.code ?? null,
   contact: async (request: number) =>
@@ -63,10 +58,10 @@ export const api = {
   latest: (requests: number[]) =>
     take<Message[]>(backend().from('messages').select('*').in('request_id', requests).order('id', { ascending: false }).limit(200)),
   say: (request: number, body: string) => take(backend().from('messages').insert({ request_id: request, body })),
-  offer: (trip: number, seats: number, price: number) =>
-    take<number>(backend().rpc('make_offer', { p_trip: trip, p_seats: seats, p_price: price })),
-  answer: (request: number, answer: 'accept' | 'counter' | 'decline', price?: number) =>
-    take(backend().rpc('answer_offer', { p_request: request, p_answer: answer, p_price: price ?? null })),
+  /** Asks for seats at the driver's price, with a first message if there is one. */
+  ask: (trip: number, seats: number, message: string) =>
+    take<number>(backend().rpc('request_seat', { p_trip: trip, p_seats: seats, p_message: message.trim() || null })),
+  answer: (request: number, accept: boolean) => take(backend().rpc('answer_request', { p_request: request, p_accept: accept })),
   leave: (request: number) => take(backend().rpc('leave_trip', { p_request: request })),
   board: (request: number, code: string) => take<boolean>(backend().rpc('board_rider', { p_request: request, p_code: code })),
   move: (trip: number, to: 'departed' | 'completed' | 'cancelled') => take(backend().rpc('move_trip', { p_trip: trip, p_to: to })),
@@ -142,9 +137,6 @@ export function useAction() {
 }
 
 // ---------------------------------------------------------------- wording
-
-export const evenSplit = (t: Pick<Trip, 'trip_cost' | 'seats_total'>) =>
-  t.trip_cost ? tidy(Number(t.trip_cost) / (t.seats_total + 1)) : null
 
 const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
 export function dayName(iso: string) {

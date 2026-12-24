@@ -51,7 +51,7 @@ export function Me() {
     <div className="page narrow"><h1>Nearly there</h1>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); void act(() => save({ full_name: fresh.full_name.trim(), phone: fresh.phone.trim() })) }}>
         <Field label="Your name" autoComplete="name" value={fresh.full_name} good={nameOk(fresh.full_name)} onChange={(e) => setFresh({ ...fresh, full_name: e.target.value })} />
-        <Field label="Phone number" type="tel" autoComplete="tel" value={fresh.phone} good={phoneOk(fresh.phone)} help="Hidden until you agree a trip." onChange={(e) => setFresh({ ...fresh, phone: e.target.value })} />
+        <Field label="Phone number" type="tel" autoComplete="tel" value={fresh.phone} good={phoneOk(fresh.phone)} help="Hidden until a ride is confirmed." onChange={(e) => setFresh({ ...fresh, phone: e.target.value })} />
         <Problem>{error}</Problem><button className="btn wide" disabled={busy || !nameOk(fresh.full_name) || !phoneOk(fresh.phone)}>Save</button>
       </form></div>
   )
@@ -63,12 +63,12 @@ export function Me() {
       <section><h2>About you</h2>
         <ul className="rows">
           <Row label="Your name" value={p.full_name} empty="" maxLength={80} autoComplete="name" check={nameOk} save={(v) => save({ full_name: v })} />
-          <Row label="Phone number" type="tel" value={p.phone} empty="" autoComplete="tel" help="Shared only with people you agree a trip with." check={phoneOk} save={(v) => save({ phone: v })} />
+          <Row label="Phone number" type="tel" value={p.phone} empty="" autoComplete="tel" help="Shared only with people you ride with." check={phoneOk} save={(v) => save({ phone: v })} />
         </ul>
         <div className="chips" role="group" aria-label="I mostly">{([['commuter', 'I mostly need rides'], ['driver', 'I mostly drive']] as const).map(([v, t]) => <button key={v} type="button" aria-pressed={p.role === v} disabled={busy} onClick={() => void act(() => save({ role: v }))}>{t}</button>)}</div>
       </section>
       <section><h2>Your car</h2>
-        <p className="hint">Riders see the car on your trips, and the plate once you agree.</p>
+        <p className="hint">Riders see the car on your trips, and the plate once you say yes to them.</p>
         <ul className="rows">
           <CarRow value={p.car ?? ''} save={(v) => save({ car: v })} />
           <Row label="Number plate" value={p.plate ?? ''} empty="Not added yet" maxLength={20} autoCapitalize="characters" check={(v) => v.trim().length > 1} save={(v) => save({ plate: v.toUpperCase() })} />
@@ -76,7 +76,7 @@ export function Me() {
       <Problem>{error}</Problem>
       <p role="status" className="ok">{said}</p>
       <section className="safety"><h2>Stay safe</h2>
-        <ul><li>Meet in a public place and match the number plate before you get in.</li><li>Open your trip and press “Share this trip” so someone you trust knows the plan.</li><li>Only read out your code once you are at the car.</li><li>Your phone number is hidden until you agree, and again once the trip ends.</li></ul></section>
+        <ul><li>Meet in a public place and match the number plate before you get in.</li><li>Open your trip and press “Share this trip” so someone you trust knows the plan.</li><li>Only read out your code once you are at the car.</li><li>Chat before you travel, and stop if something feels wrong.</li><li>Your phone number is hidden until a ride is confirmed, and again once the trip ends.</li></ul></section>
       <div><button type="button" className="btn quiet" onClick={() => go('/find', { state: { tour: true } })}>Take the tour again</button></div>
       <Install />
       <hr />

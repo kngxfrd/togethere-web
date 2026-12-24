@@ -3,6 +3,7 @@ import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'rea
 import { CarFront, CirclePlus, MessageCircle, Search, UserRound } from 'lucide-react'
 import { Loader } from './components/Loader'
 import { Logo } from './components/Logo'
+import { ScrollBar } from './components/ScrollBar'
 import { Tour } from './components/Tour'
 import { useOnline } from './lib/install'
 import { useSession } from './lib/session'
@@ -77,6 +78,7 @@ export function App() {
         </Route>
         <Route path="*" element={<div className="wait"><h1>Wrong turn</h1><p>There is no page here.</p><Link className="btn" to="/">Go to the start</Link></div>} />
       </Routes>
+      <ScrollBar />
     </Catch>
   )
 }

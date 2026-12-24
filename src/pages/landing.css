@@ -35,12 +35,14 @@ button.duo { padding: 0; border: 0; background: none; cursor: pointer; }
 .fill-copy { position: absolute; left: clamp(1.25rem, 4vw, 3.5rem); top: 0; bottom: 0; width: 40vw; display: flex; flex-direction: column; justify-content: center; pointer-events: none; }
 .fill-copy h2 { font-size: clamp(1.3rem, min(2.7vw, 5.4vh), 4.4rem); }
 .fill-now { display: flex; align-items: baseline; gap: 1rem; margin-top: 5vh; }
-.fill-now .digits { font-size: clamp(3.2rem, min(9.2vw, 21vh), 17rem); line-height: .86; letter-spacing: -.05em; }
+.fill-now .digits { font-size: clamp(5rem, min(15vw, 34vh), 27rem); line-height: .86; letter-spacing: -.05em; }
 .fill-now .digits i { font-size: .17em; margin: .34em .5em 0 0; }
 .fill-each { margin: 0; font-size: 1.25rem; font-weight: 700; letter-spacing: -.03em; white-space: nowrap; }
 .fill-seats { display: flex; margin: 3.4vh 0 0; }
 .fill-seats span { display: grid; place-items: center; width: clamp(32px, 5.4vh, 64px); height: clamp(32px, 5.4vh, 64px); margin-right: -9px; border-radius: 50%; background: var(--ink); color: #fff; font-weight: 500; font-size: 1rem; box-shadow: 0 0 0 4px var(--sun); }
 .fill-line { min-height: 2.2rem; margin-top: 1.5vh; font-size: 1.0625rem; font-weight: 700; font-stretch: var(--half); letter-spacing: -.03em; } .fill-line p { margin: 0; }
+.fill-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .5rem; margin: 1.2vh 0 0; padding-top: 1.2vh; border-top: 1.5px solid var(--ink); width: fit-content; max-width: 100%; font-size: 1.0625rem; font-weight: 500; letter-spacing: -.02em;} .fill-sum i { font-style: normal; } .fill-total { display: inline-flex; align-items: baseline; gap: .28em; font-weight: 700; } .fill-total small { font-size: 1em; font-weight: 500; color: inherit; }
+.fill-sum .digits { font-size: 1.5rem; letter-spacing: -.04em; margin-left: -.18em; }
 .fill-note { margin: 1.4vh 0 0; font-size: .9375rem; }
 
 /* how */
@@ -92,8 +94,8 @@ button.duo { padding: 0; border: 0; background: none; cursor: pointer; }
 .pill.ghost { background: none; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .6); } .pill.ghost:hover { background: rgb(255 255 255 / .14); }
 
 /* more */
-.sides, .safe, .routes, .faq { padding: clamp(5rem, 11.5vw, 12rem) clamp(1.25rem, 4vw, 3.5rem) 0; }
-.lp :is(.sides, .safe, .routes, .faq) h2 { max-width: 13em; font-size: clamp(1.7rem, 3.7vw, 4.4rem); line-height: 1; }
+.why, .sides, .safe, .routes, .faq { padding: clamp(5rem, 11.5vw, 12rem) clamp(1.25rem, 4vw, 3.5rem) 0; }
+.lp :is(.why, .sides, .safe, .routes, .faq) h2 { max-width: 13em; font-size: clamp(1.7rem, 3.7vw, 4.4rem); line-height: 1; }
 .lp h3 { word-spacing: .04em; font-weight: 700; font-stretch: 118%; letter-spacing: -.04em; line-height: 1.1; }
 .sides ul, .safe ul, .safe ol, .routes ul { margin: 0; padding: 0; list-style: none; }
 .sides-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: clamp(.8rem, 1.6vw, 1.8rem); margin-top: clamp(2rem, 4.5vw, 4.5rem); }
@@ -143,7 +145,7 @@ button.duo { padding: 0; border: 0; background: none; cursor: pointer; }
   .how-pin { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; padding-block: max(4.5vh, 84px) 1.6rem; }
   .how-pin { gap: 0; } .how-word { grid-row: 1; justify-self: start; font-size: min(15.5vw, 8.8vh); } .how-text { grid-row: 3; min-height: min(11.5rem, 22vh); max-width: 34rem; font-size: clamp(1rem, 2vh, 1.5rem); line-height: 1.42; }
   .fill-copy { right: 1.25rem; width: auto; justify-content: flex-end; bottom: 1.6rem; top: auto; } .fill-copy h2 { font-size: min(6.6vw, 3.9vh); }
-  .fill-now { margin-top: 1.6vh; } .fill-now .digits { font-size: min(22vw, 12.5vh); } .fill-seats { margin-top: 1.6vh; } .fill-seats span { width: 44px; height: 44px; font-size: 1rem; } .fill-line { font-size: 1.15rem; margin-top: 1vh; min-height: 1.9rem; } .fill-note { margin-top: .4vh; font-size: .88rem; }
+  .fill-now { margin-top: 1.6vh; } .fill-now .digits { font-size: min(34vw, 19vh); } .fill-seats { margin-top: 1.6vh; } .fill-seats span { width: 44px; height: 44px; font-size: 1rem; } .fill-line { font-size: 1.15rem; margin-top: 1vh; min-height: 1.9rem; } .fill-note { margin-top: .4vh; font-size: .88rem; }
   .rd-word { font-size: min(13vw, 7.2vh); } .rd-word.a { left: 1.25rem; right: auto; top: 20vh; } .rd-word.b { left: auto; right: 1.25rem; top: 80vh; }
   .rd-end h2 { font-size: min(10.8vw, 7.4vh); }
 }
@@ -188,3 +190,11 @@ button.duo { padding: 0; border: 0; background: none; cursor: pointer; }
 .leaving-way { display: grid; gap: .35rem; min-width: 0; } .leaving-way b { overflow-wrap: anywhere; } .leaving-way b span { font-weight: 500; font-stretch: 100%; color: var(--soft); } .leaving-way small { font-size: .9375rem; font-weight: 400; font-stretch: 100%; letter-spacing: 0; line-height: 1.4; }
 .leaving-none { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; gap: 1.5rem clamp(1.5rem, 5vw, 5rem); margin-top: clamp(1.8rem, 4vw, 4rem); padding: clamp(1.6rem, 4vw, 4rem); border-radius: clamp(20px, 2.2vw, 36px); background: #fff; } .leaving-none p { max-width: 24em; margin: 0 0 1.4rem; font-size: clamp(1.0625rem, 1.4vw, 1.6rem); line-height: 1.4; font-weight: 500; letter-spacing: -.02em; }
 @media (max-width: 700px) { .leaving-none { grid-template-columns: 1fr; } .routes li a.leaving { grid-template-columns: 5.6rem minmax(0, 1fr); } .leaving strong { grid-column: 2; font-size: 1.1rem; } }
+
+/* why it matters */
+.why dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(20rem, 38%)), 1fr)); gap: 0 clamp(2rem, 7vw, 8rem); margin: clamp(2rem, 4.5vw, 4.5rem) 0 0; } .why dl > div { display: grid; gap: .6rem; align-content: start; padding: clamp(1.3rem, 2.4vw, 2.4rem) 0; border-top: 1px solid var(--hair); }
+.why dt { font-size: clamp(1.2rem, 1.9vw, 2.3rem); font-weight: 700; font-stretch: 118%; letter-spacing: -.045em; line-height: 1.08; } .why dd { max-width: 32em; margin: 0; color: var(--soft); font-size: clamp(1rem, 1.1vw, 1.25rem); line-height: 1.5; }
+.scr-talk { display: grid; gap: 12px; } .scr-talk p { justify-self: start; max-width: 84%; margin: 0; padding: 15px 19px; border-radius: 24px 24px 24px 5px; background: #efeeea; font-size: 20px; line-height: 1.3; } .scr-talk .me { justify-self: end; border-radius: 24px 24px 5px 24px; background: #ffbe0b; }
+
+@media (max-width: 900px) { .fill-sum { flex-direction: column; } }
+@media (orientation: portrait) and (max-height: 700px) { .fill-now .digits { font-size: 13vh; } .fill-now { margin-top: 1.2vh; } .fill-seats { margin-top: 1vh; } .fill-seats span { width: 34px; height: 34px; } }

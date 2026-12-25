@@ -84,6 +84,7 @@ export function Thread({ chat, uid, onChange }: { chat: ChatRow; uid: string; on
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [text, setText] = useState('')
   const [shot, setShot] = useState<Shot | null>(null)
+  const [readying, setReadying] = useState(false) // a picture is being made small enough to send
   const [place, setPlace] = useState<string | null>(null)
   const [view, setView] = useState<string | null>(null)
   const [below, setBelow] = useState(false)
@@ -136,14 +137,14 @@ export function Thread({ chat, uid, onChange }: { chat: ChatRow; uid: string; on
   }
   const send = () => {
     const body = text.trim()
-    if (!body && !shot && !place) return
+    if (readying || (!body && !shot && !place)) return
     stuck.current = true
     const at = new Date().toISOString()
     if (place) deliver({ key: ++keys, body: place, at })
     if (shot || body) deliver({ key: ++keys, body, shot: shot ?? undefined, at })
     setText(''); setShot(null); setPlace(null); field.current?.focus()
   }
-  const pick = (f?: Blob | null) => { if (f) void act(async () => { setShot(await shrink(f)); field.current?.focus() }) }
+  const pick = (f?: Blob | null) => { if (f) void act(async () => { setReadying(true); try { setShot(await shrink(f)) } finally { setReadying(false) } field.current?.focus() }) }
   const onPaste = (e: ClipboardEvent) => { const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/')); if (f) { e.preventDefault(); pick(f) } }
   const locate = () => void act(() => new Promise<void>((ok, no) => {
     if (!navigator.geolocation) return no(new Error('This browser cannot share a location.'))
@@ -211,8 +212,9 @@ export function Thread({ chat, uid, onChange }: { chat: ChatRow; uid: string; on
         <Problem>{failed ?? error}</Problem>
         {open ? <>
           {!loading && !off && !messages.some((m) => m.sender_id === uid) && !drafts.length && !text && !shot && !place && <div className="ideas" role="group" aria-label="Ideas">{(chat.driving ? DRIVER_IDEAS : RIDER_IDEAS).map((i) => <button key={i} type="button" onClick={() => { setText(i); field.current?.focus() }}>{i}</button>)}</div>}
-          {(shot || place) && <div className="ready">
-            {shot && <span className="ready-shot"><img src={src(shot.data)} alt="Your picture" /><button type="button" className="ic" aria-label="Remove picture" onClick={() => setShot(null)}><X aria-hidden /></button></span>}
+          {(shot || place || readying) && <div className="ready">
+            {readying && <span className="ready-wait" role="status">Getting your picture ready…</span>}
+            {shot && !readying && <span className="ready-shot"><img src={src(shot.data)} alt="Your picture" /><button type="button" className="ic" aria-label="Remove picture" onClick={() => setShot(null)}><X aria-hidden /></button></span>}
             {place && <span className="ready-place"><MapPin aria-hidden /><span><b>Your location</b><small>{first} will see where you are right now.</small></span><button type="button" className="ic" aria-label="Remove location" onClick={() => setPlace(null)}><X aria-hidden /></button></span>}
           </div>}
           <form onSubmit={(e) => { e.preventDefault(); send() }}>
@@ -222,7 +224,7 @@ export function Thread({ chat, uid, onChange }: { chat: ChatRow; uid: string; on
               onChange={(e) => { setText(e.target.value); if (failed) setError(null) }}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia('(pointer: fine)').matches) { e.preventDefault(); send() } }} />
               {!text && !shot && !place && <button type="button" className="ic" aria-label="Send my location" title="Send my location" disabled={busy} onClick={locate}><MapPin aria-hidden /></button>}</div>
-            <button className="ic go" aria-label="Send" disabled={!text.trim() && !shot && !place}><SendHorizontal aria-hidden /></button>
+            <button className="ic go" aria-label="Send" disabled={readying || (!text.trim() && !shot && !place)}><SendHorizontal aria-hidden /></button>
           </form>
         </> : <p className="closed">{chat.rode ? 'This chat has ended' : <>This chat is closed{chat.status === 'declined' ? ', because the request was declined' : ', because the request was taken back'}</>}.</p>}
       </footer>

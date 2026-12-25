@@ -5,11 +5,15 @@ import { Problem, Seats } from '../components/ui'
 import { api, clock, shortDay, usePoll, type SeatRequest, type Trip } from '../lib/data'
 import { useSession } from '../lib/session'
 
+// Posted, but the time came and went and the car never set off.
+const missed = (t: Trip) => t.status === 'open' && +new Date(t.departs_at) < Date.now() - 12 * 36e5
+
 const riding = (r: SeatRequest, t: Trip) => {
   if (t.status === 'cancelled') return ['The driver cancelled', 'off']
   if (r.status === 'declined') return ['Not this time', 'off']
   if (r.status === 'withdrawn') return ['You pulled out', 'off']
   if (t.status === 'completed') return ['Finished', 'off']
+  if (missed(t)) return ['Did not leave', 'off']
   if (t.status === 'departed') return ['On the road', 'go']
   if (r.status === 'accepted') return [r.boarded_at ? 'You are in the car' : 'You have a seat', 'go']
   return ['Waiting for the driver', '']
@@ -17,6 +21,7 @@ const riding = (r: SeatRequest, t: Trip) => {
 const driving = (t: Trip, reqs: SeatRequest[]) => {
   if (t.status === 'cancelled') return ['Cancelled', 'off']
   if (t.status === 'completed') return ['Finished', 'off']
+  if (missed(t)) return ['Did not leave', 'off']
   if (t.status === 'departed') return ['On the road', 'go']
   const n = reqs.filter((r) => r.trip_id === t.id && r.status === 'asked').length
   if (n) return [`${n} new ${n === 1 ? 'request' : 'requests'}`, 'turn']
@@ -28,7 +33,7 @@ const PLACE: Record<SeatRequest['status'], string> = { asked: 'Asked', accepted:
 
 /** Everyone who has asked for a seat on one of your trips. */
 function Riders({ trip, reqs }: { trip: Trip; reqs: SeatRequest[] }) {
-  if (!reqs.length) return trip.status === 'open' ? <p className="hint riders">No requests yet</p> : null
+  if (!reqs.length) return trip.status === 'open' && !missed(trip) ? <p className="hint riders">No requests yet</p> : null
   return (
     <ul className="riders">
       {reqs.map((r) => <li key={r.id}><span>{r.rider_name}{r.seats > 1 ? `, ${r.seats} seats` : ''}</span><em className={`tag-${r.status}`}>{r.boarded_at ? 'Checked in' : PLACE[r.status]}</em></li>)}
@@ -53,17 +58,25 @@ export function Mine() {
     return { rides, trips, reqs: trips.length ? await api.requestsForTrips(trips.map((t) => t.id)) : [] }
   }, [uid], 10000)
   if (loading) return <Loader label="Getting your trips" />
+  type Line = { at: number; off: boolean; row: ReactNode }
+  const rides: Line[] = (data?.rides ?? []).map((r) => { const state = riding(r, r.trips); return { at: +new Date(r.trips.departs_at), off: state[1] === 'off', row: <Row key={`r${r.id}`} trip={r.trips} state={state} /> } })
+  const drives: Line[] = (data?.trips ?? []).map((t) => { const state = driving(t, data!.reqs); return { at: +new Date(t.departs_at), off: state[1] === 'off', row: <Row key={`d${t.id}`} trip={t} state={state}><Riders trip={t} reqs={data!.reqs.filter((r) => r.trip_id === t.id)} /></Row> } })
+  // What is coming up, soonest first. What is over goes to the bottom, latest first.
+  const coming = (all: Line[]) => all.filter((x) => !x.off).sort((a, b) => a.at - b.at).map((x) => x.row)
+  const over = [...rides, ...drives].filter((x) => x.off).sort((a, b) => b.at - a.at).map((x) => x.row)
+  const nextRides = coming(rides), nextDrives = coming(drives)
   return (
     <div className="page">
       <h1>My trips</h1>
       <Problem>{error}</Problem>
       {data && <>
         <section><h2>Riding</h2>
-          {data.rides.length ? <ul className="boards">{data.rides.map((r) => <Row key={r.id} trip={r.trips} state={riding(r, r.trips)} />)}</ul>
-            : <p className="hint">You have not asked for a seat yet. <Link to="/find">Find a ride</Link></p>}</section>
+          {nextRides.length ? <ul className="boards">{nextRides}</ul>
+            : <p className="hint">{rides.length ? 'No rides coming up.' : 'You have not asked for a seat yet.'} <Link to="/find">Find a ride</Link></p>}</section>
         <section><h2>Driving</h2>
-          {data.trips.length ? <ul className="boards">{data.trips.map((t) => <Row key={t.id} trip={t} state={driving(t, data.reqs)}><Riders trip={t} reqs={data.reqs.filter((r) => r.trip_id === t.id)} /></Row>)}</ul>
-            : <p className="hint">You have not posted a trip yet. <Link to="/post">Post a ride</Link></p>}</section>
+          {nextDrives.length ? <ul className="boards">{nextDrives}</ul>
+            : <p className="hint">{drives.length ? 'No trips coming up.' : 'You have not posted a trip yet.'} <Link to="/post">Post a ride</Link></p>}</section>
+        {over.length > 0 && <section><h2>Finished and cancelled</h2><ul className="boards">{over}</ul></section>}
       </>}
     </div>
   )

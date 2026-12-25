@@ -100,9 +100,15 @@ export function Thread({ chat, uid, onChange }: { chat: ChatRow; uid: string; on
   useEffect(() => {
     const v = window.visualViewport, root = document.documentElement
     if (!v) return
-    const fit = () => { root.style.setProperty('--see', `${v.height}px`); root.style.setProperty('--see-top', `${v.offsetTop}px`); if (stuck.current) log.current?.scrollTo({ top: 1e9 }) }
+    let tallest = 0, wide = v.width
+    const fit = () => {
+      if (v.width !== wide) { wide = v.width; tallest = 0 } // the phone was turned
+      tallest = Math.max(tallest, v.height)
+      root.classList.toggle('typing', v.height < tallest - 120) // the keyboard is up
+      root.style.setProperty('--see', `${v.height}px`); root.style.setProperty('--see-top', `${v.offsetTop}px`); if (stuck.current) log.current?.scrollTo({ top: 1e9 })
+    }
     fit(); v.addEventListener('resize', fit); v.addEventListener('scroll', fit)
-    return () => { v.removeEventListener('resize', fit); v.removeEventListener('scroll', fit); root.style.removeProperty('--see'); root.style.removeProperty('--see-top') }
+    return () => { v.removeEventListener('resize', fit); v.removeEventListener('scroll', fit); root.classList.remove('typing'); root.style.removeProperty('--see'); root.style.removeProperty('--see-top') }
   }, [])
   useEffect(() => { document.documentElement.classList.add('in-chat'); return () => document.documentElement.classList.remove('in-chat') }, [])
   useEffect(() => { if (chat.status === 'accepted' && active) api.contact(id).then((c) => setPhone(c?.phone ?? null), () => {}) }, [id, chat.status, active])
@@ -165,7 +171,7 @@ export function Thread({ chat, uid, onChange }: { chat: ChatRow; uid: string; on
         <Link className="ic back" to="/chats" aria-label="Back to chats"><ArrowLeft aria-hidden /></Link>
         <Link className="who" to={`/trips/${chat.trip_id}`}>
           <i className="face" aria-hidden="true">{chat.name.charAt(0).toUpperCase()}</i>
-          <span><b>{chat.name}</b><small>{chat.origin} to {chat.destination}, {shortDay(chat.departs_at)} {clock(chat.departs_at)}</small></span>
+          <span><b>{chat.name}</b><small>{shortDay(chat.departs_at)} {clock(chat.departs_at)}, {chat.origin} to {chat.destination}</small></span>
         </Link>
         {phone && <a className="ic" href={`tel:${phone.replace(/ /g, '')}`} aria-label={`Call ${first}`}><Phone aria-hidden /></a>}
       </header>
@@ -206,11 +212,11 @@ export function Thread({ chat, uid, onChange }: { chat: ChatRow; uid: string; on
           </div>}
           <form onSubmit={(e) => { e.preventDefault(); send() }}>
             <button type="button" className="ic" aria-label="Send a picture" title="Send a picture" disabled={busy} onClick={() => file.current?.click()}><Picture aria-hidden /></button>
-            <button type="button" className="ic" aria-label="Send my location" title="Send my location" disabled={busy} onClick={locate}><MapPin aria-hidden /></button>
             <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} />
-            <textarea ref={field} rows={1} value={text} maxLength={1000} aria-label="Message" placeholder={shot ? 'Add a caption' : 'Message'} onPaste={onPaste}
+            <div className="write"><textarea ref={field} rows={1} value={text} maxLength={1000} aria-label="Message" placeholder={shot ? 'Add a caption' : 'Message'} onPaste={onPaste}
               onChange={(e) => { setText(e.target.value); if (failed) setError(null) }}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia('(pointer: fine)').matches) { e.preventDefault(); send() } }} />
+              {!text && !shot && !place && <button type="button" className="ic" aria-label="Send my location" title="Send my location" disabled={busy} onClick={locate}><MapPin aria-hidden /></button>}</div>
             <button className="ic go" aria-label="Send" disabled={!text.trim() && !shot && !place}><SendHorizontal aria-hidden /></button>
           </form>
         </> : <p className="closed">This chat is closed{chat.status === 'declined' ? ', because the request was declined' : ', because the request was taken back'}.</p>}

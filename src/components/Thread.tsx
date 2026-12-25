@@ -93,7 +93,9 @@ export function Thread({ chat, uid, onChange }: { chat: ChatRow; uid: string; on
   const messages = data?.messages ?? []
   const lastId = messages.at(-1)?.id
   const theirRead = data?.reads.find((r) => r.user_id !== uid)?.last_id ?? 0
-  const open = ['asked', 'accepted'].includes(chat.status)
+  const open = chat.open
+  // The ride is off or over, but the two of them can go on talking.
+  const off = !chat.rode ? '' : chat.status === 'withdrawn' ? (chat.driving ? `${first} gave up the seat.` : 'You gave up your seat.') : chat.trip_status === 'cancelled' ? 'This ride was cancelled.' : chat.trip_status === 'completed' ? 'This ride is over.' : ''
   const active = ['open', 'departed'].includes(chat.trip_status)
 
   // The phone's keyboard shrinks what can be seen but not the page, so follow it.
@@ -182,6 +184,9 @@ export function Thread({ chat, uid, onChange }: { chat: ChatRow; uid: string; on
           : <p>Waiting for {first} to say yes. You can talk while you wait.</p>}
       </div>}
 
+      {off && open && <div className="thread-ask"><p>{off} You can still text each other.</p>
+        <SureButton sure="End chat" keep="Keep it open" disabled={busy} onSure={() => void act(async () => { await api.endChat(id); await onChange() })}>End chat</SureButton></div>}
+
       <div className="thread-log" ref={log} onScroll={onScroll} tabIndex={0} role="log" aria-label="Messages">
         {loading ? <Loader label="Opening the chat" /> : <>
           {older && <button type="button" className="btn quiet earlier" disabled={busy} onClick={() => void act(async () => { const l = log.current!, was = l.scrollHeight - l.scrollTop; stuck.current = false; await more(); requestAnimationFrame(() => { l.scrollTop = l.scrollHeight - was; setBelow(false) }) })}>Earlier messages</button>}
@@ -197,7 +202,7 @@ export function Thread({ chat, uid, onChange }: { chat: ChatRow; uid: string; on
             {drafts.map((d, i) => bubble(`x${d.key}`, true, d.body, d.shot ? <span className="shot" style={{ aspectRatio: `${d.shot.w} / ${Math.min(d.shot.h, d.shot.w * 1.35)}`, width: Math.min(280, d.shot.w, (300 * d.shot.w) / Math.min(d.shot.h, d.shot.w * 1.35)) }}><img src={src(d.shot.data)} alt="Picture on its way" /></span> : null,
               d.failed ? <button type="button" className="retry" title={d.failed} onClick={() => deliver(d)}>Not sent. Try again</button> : <><time>{clock(d.at)}</time><Clock3 role="img" aria-label="Sending" /></>, i === drafts.length - 1, d.failed ? 'bad' : 'going'))}
           </ol>
-          {!messages.length && !drafts.length && <div className="hush"><i className="face big" aria-hidden="true">{chat.name.charAt(0).toUpperCase()}</i><p>Say hello to {first}, get to know each other, and pick a meeting point.</p></div>}
+          {!messages.length && !drafts.length && <div className="hush"><i className="face big" aria-hidden="true">{chat.name.charAt(0).toUpperCase()}</i><p>{off ? 'No messages yet.' : `Say hello to ${first}, get to know each other, and pick a meeting point.`}</p></div>}
         </>}
       </div>
       {below && <button type="button" className="new" onClick={toEnd}><ArrowDown aria-hidden size={16} />New message</button>}
@@ -205,7 +210,7 @@ export function Thread({ chat, uid, onChange }: { chat: ChatRow; uid: string; on
       <footer className="thread-foot">
         <Problem>{failed ?? error}</Problem>
         {open ? <>
-          {!loading && !messages.some((m) => m.sender_id === uid) && !drafts.length && !text && !shot && !place && <div className="ideas" role="group" aria-label="Ideas">{(chat.driving ? DRIVER_IDEAS : RIDER_IDEAS).map((i) => <button key={i} type="button" onClick={() => { setText(i); field.current?.focus() }}>{i}</button>)}</div>}
+          {!loading && !off && !messages.some((m) => m.sender_id === uid) && !drafts.length && !text && !shot && !place && <div className="ideas" role="group" aria-label="Ideas">{(chat.driving ? DRIVER_IDEAS : RIDER_IDEAS).map((i) => <button key={i} type="button" onClick={() => { setText(i); field.current?.focus() }}>{i}</button>)}</div>}
           {(shot || place) && <div className="ready">
             {shot && <span className="ready-shot"><img src={src(shot.data)} alt="Your picture" /><button type="button" className="ic" aria-label="Remove picture" onClick={() => setShot(null)}><X aria-hidden /></button></span>}
             {place && <span className="ready-place"><MapPin aria-hidden /><span><b>Your location</b><small>{first} will see where you are right now.</small></span><button type="button" className="ic" aria-label="Remove location" onClick={() => setPlace(null)}><X aria-hidden /></button></span>}
@@ -219,7 +224,7 @@ export function Thread({ chat, uid, onChange }: { chat: ChatRow; uid: string; on
               {!text && !shot && !place && <button type="button" className="ic" aria-label="Send my location" title="Send my location" disabled={busy} onClick={locate}><MapPin aria-hidden /></button>}</div>
             <button className="ic go" aria-label="Send" disabled={!text.trim() && !shot && !place}><SendHorizontal aria-hidden /></button>
           </form>
-        </> : <p className="closed">This chat is closed{chat.status === 'declined' ? ', because the request was declined' : ', because the request was taken back'}.</p>}
+        </> : <p className="closed">{chat.rode ? 'This chat has ended' : <>This chat is closed{chat.status === 'declined' ? ', because the request was declined' : ', because the request was taken back'}</>}.</p>}
       </footer>
       {view && <Viewer data={view} onClose={() => setView(null)} />}
     </section>

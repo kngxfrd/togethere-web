@@ -5,15 +5,15 @@ export function Problem({ children }: { children?: ReactNode }) {
 }
 
 /** Asks "sure?" in place before doing something that cannot be undone. */
-export function SureButton({ children, sure, onSure, disabled }: {
-  children: ReactNode; sure: string; onSure: () => void; disabled?: boolean
+export function SureButton({ children, sure, onSure, disabled, keep = 'Keep it' }: {
+  children: ReactNode; sure: string; onSure: () => void; disabled?: boolean; keep?: string
 }) {
   const [asking, setAsking] = useState(false)
   if (!asking) return <button type="button" className="btn quiet" disabled={disabled} onClick={() => setAsking(true)}>{children}</button>
   return (
     <span className="sure">
       <button type="button" className="btn danger" disabled={disabled} onClick={() => { setAsking(false); onSure() }}>{sure}</button>
-      <button type="button" className="btn quiet" onClick={() => setAsking(false)}>Keep it</button>
+      <button type="button" className="btn quiet" onClick={() => setAsking(false)}>{keep}</button>
     </span>
   )
 }

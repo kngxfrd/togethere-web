@@ -52,3 +52,13 @@
 }
 @media (max-width: 360px) { .to-chat { grid-template-columns: minmax(0, 1fr) auto; } .to-chat .face { display: none; } }
 @media (prefers-reduced-motion: no-preference) { .msg.going { animation: msg-in .28s var(--ease); } @keyframes msg-in { from { opacity: 0; transform: translateY(10px) scale(.97); } } }
+
+/* the driver's list: everyone in one card, a row each */
+.people { margin: 0; padding: 0; list-style: none; border-radius: var(--card); background: #fff; } .people > li { padding: .95rem 1.1rem; } .people > li + li { border-top: 1px solid var(--line); }
+.person { display: flex; align-items: center; justify-content: space-between; gap: .5rem; } .person-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: .85rem; color: inherit; text-decoration: none; } .person-who > span { display: grid; min-width: 0; line-height: 1.35; } .person-who b { font-weight: 600; font-size: 1.0625rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .person-who b small { margin-left: .5rem; font-size: .8125rem; font-weight: 500; }
+.person-who > span > span { overflow: hidden; color: var(--soft); font-size: .9375rem; text-overflow: ellipsis; white-space: nowrap; } .in { display: inline-flex; align-items: center; gap: .3rem; color: var(--go); font-weight: 600; } .in svg { width: 16px; }
+.person-do { flex: none; display: flex; align-items: center; gap: .15rem; } .person-do .ic { position: relative; } .person-do .btn { margin-left: .35rem; } .person-do em { position: absolute; top: 2px; right: 0; min-width: 18px; padding: 0 .3rem; border-radius: 9px 9px 2px 9px; background: var(--yellow); font: 700 .68rem/18px var(--sans); text-align: center; }
+.asker { display: grid; gap: .9rem; } .people .checkin { display: grid; justify-items: start; gap: .5rem; margin-top: .9rem; padding-top: .9rem; border-top: 1px dashed var(--line); }
+.vacant { display: flex; align-items: center; gap: .85rem; } .vacant i { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border: 1.5px dashed var(--edge); border-radius: 23px 23px 6px 23px; font-style: normal; font-weight: 700; } .vacant > span { display: grid; line-height: 1.35; } .vacant b { font-weight: 600; } .vacant span span { color: var(--soft); font-size: .9375rem; }
+@media (max-width: 420px) { .people > li { padding-inline: .85rem; } .person-who { gap: .65rem; } .person-who .face, .vacant i { width: 42px; height: 42px; } .person-do .ic { width: 38px; } .person-do .btn { margin-left: .1rem; padding-inline: .8rem; } }
+@media (max-width: 380px) { .person-do a.ic[aria-hidden] { display: none; } } /* the row itself opens the chat */

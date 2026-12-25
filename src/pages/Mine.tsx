@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { money } from '../lib/money'
 import { Loader } from '../components/Loader'
 import { Problem, Seats } from '../components/ui'
 import { api, clock, shortDay, usePoll, type SeatRequest, type Trip } from '../lib/data'
@@ -20,7 +19,7 @@ const driving = (t: Trip, reqs: SeatRequest[]) => {
   if (t.status === 'completed') return ['Finished', 'off']
   if (t.status === 'departed') return ['On the road', 'go']
   const n = reqs.filter((r) => r.trip_id === t.id && r.status === 'asked').length
-  if (n) return [`${n} ${n === 1 ? 'request needs' : 'requests need'} your answer`, 'turn']
+  if (n) return [`${n} new ${n === 1 ? 'request' : 'requests'}`, 'turn']
   const a = reqs.filter((r) => r.trip_id === t.id && r.status === 'accepted').length
   return a ? [`${a} ${a === 1 ? 'rider' : 'riders'} coming`, 'go'] : ['Waiting for riders', '']
 }
@@ -32,7 +31,7 @@ function Riders({ trip, reqs }: { trip: Trip; reqs: SeatRequest[] }) {
   if (!reqs.length) return trip.status === 'open' ? <p className="hint riders">No requests yet</p> : null
   return (
     <ul className="riders">
-      {reqs.map((r) => <li key={r.id}><span>{r.rider_name}{r.seats > 1 ? `, ${r.seats} seats` : ''}</span><span>{money(r.price, trip.currency)}</span><em className={`tag-${r.status}`}>{r.boarded_at ? 'Checked in' : PLACE[r.status]}</em></li>)}
+      {reqs.map((r) => <li key={r.id}><span>{r.rider_name}{r.seats > 1 ? `, ${r.seats} seats` : ''}</span><em className={`tag-${r.status}`}>{r.boarded_at ? 'Checked in' : PLACE[r.status]}</em></li>)}
     </ul>
   )
 }

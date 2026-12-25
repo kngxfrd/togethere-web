@@ -10,6 +10,7 @@ import '../components/thread.css'
 const when = (iso: string) => (dayName(iso) === 'Today' ? clock(iso) : new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))
 const about = (c: ChatRow) =>
   c.trip_status === 'cancelled' ? `Trip to ${c.destination} cancelled`
+    : c.rode && c.status === 'withdrawn' ? `${c.driving ? 'Gave up the seat' : 'You gave up your seat'} to ${c.destination}`
     : c.status === 'accepted' ? `${c.driving ? 'Riding with you' : 'Your driver'} to ${c.destination}`
       : c.status === 'asked' ? `${c.driving ? 'Wants a seat' : 'You asked for a seat'} to ${c.destination}` : `Closed, to ${c.destination}`
 
@@ -29,7 +30,7 @@ export function Chats() {
           <li key={c.request_id}><Link to={`/chats/${c.request_id}`} aria-current={c.request_id === open ? 'page' : undefined} className={c.unread ? 'fresh' : ''}>
             <i className="face" aria-hidden="true">{c.name.charAt(0).toUpperCase()}</i>
             <span><b>{c.name}</b><small>{about(c)}</small>
-              <span>{c.last_id ? <>{c.last_mine && (c.last_seen ? <CheckCheck className="seen" role="img" aria-label="Read" /> : <Check role="img" aria-label="Sent" />)}{c.last_photo && <Picture aria-hidden />}{preview(c.last_body!, c.last_photo!)}</> : 'Say hello and pick a meeting point.'}</span></span>
+              <span>{c.last_id ? <>{c.last_mine && (c.last_seen ? <CheckCheck className="seen" role="img" aria-label="Read" /> : <Check role="img" aria-label="Sent" />)}{c.last_photo && <Picture aria-hidden />}{preview(c.last_body!, c.last_photo!)}</> : c.rode && (c.status === 'withdrawn' || ['cancelled', 'completed'].includes(c.trip_status)) ? 'No messages yet.' : 'Say hello and pick a meeting point.'}</span></span>
             <span className="talk-end">{c.last_at && <time dateTime={c.last_at}>{when(c.last_at)}</time>}{c.unread > 0 && <em aria-label={`${c.unread} new`}>{c.unread > 99 ? '99+' : c.unread}</em>}</span>
           </Link></li>))}</ul>
           : chats && <div className="empty"><h2>No chats yet</h2><p>A chat opens as soon as you ask for a seat, or someone asks for one of yours.</p><Link className="btn" to="/find">Find a ride</Link></div>}

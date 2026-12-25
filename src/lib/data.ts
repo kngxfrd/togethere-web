@@ -21,6 +21,8 @@ export type ChatRow = {
   request_id: number; trip_id: number; name: string; driving: boolean; status: SeatRequest['status']; seats: number
   trip_status: Trip['status']; origin: string; destination: string; departs_at: string; unread: number
   last_id: number | null; last_body: string | null; last_photo: boolean | null; last_mine: boolean | null; last_at: string | null; last_seen: boolean
+  /** Can still be written in, and whether the driver ever said yes. */
+  open: boolean; rode: boolean
 }
 export type Contact = { full_name: string; phone: string; car: string | null; plate: string | null }
 export type Role = 'commuter' | 'driver'
@@ -79,6 +81,7 @@ export const api = {
     take<Message[]>(backend().from('messages').select('*').eq('request_id', request).gt('id', id).order('id').limit(200)),
   reads: (request: number) => take<{ user_id: string; last_id: number }[]>(backend().from('chat_reads').select('user_id, last_id').eq('request_id', request)),
   read: (request: number, last: number) => take(backend().rpc('read_chat', { p_request: request, p_last: last })),
+  endChat: (request: number) => take(backend().rpc('end_chat', { p_request: request })),
   photo: async (message: number) =>
     (await take<{ data: string } | null>(backend().from('message_photos').select('data').eq('message_id', message).maybeSingle()))?.data ?? null,
   sendPhoto: (request: number, shot: Shot, caption: string) =>

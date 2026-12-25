@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Phone, Share2 } from 'lucide-react'
+import { Check, MessageCircle, Phone, Share2 } from 'lucide-react'
 import { money } from '../lib/money'
 import { Car } from '../components/Car'
 import '../components/car.css'
@@ -55,6 +55,7 @@ export default function TripPage() {
   const going = data.requests.find((r) => r.status === 'accepted' && (r.rider_id === uid || trip.driver_id === uid))
   const isDriver = trip.driver_id === uid
   const mine = data.requests.filter((r) => r.rider_id === uid).at(-1)
+  const share = going && ['open', 'departed'].includes(trip.status) ? <ShareTrip trip={trip} driving={isDriver} plate={isDriver ? null : data.extra[going.id]?.contact?.plate} /> : null
   return (
     <div className="page trip">
       <header className="placard">
@@ -63,14 +64,14 @@ export default function TripPage() {
         <p>from {trip.origin}</p>
         <div className="placard-car"><Car car={trip.car} /></div>
         <div className="placard-foot">
-          <span><b>{isDriver ? 'You' : trip.driver_name}</b> in a {trip.car}</span>
+          <span><b>{isDriver ? 'You' : trip.driver_name}</b> in a {trip.car}{isDriver && `, ${money(trip.price, trip.currency)} a seat`}</span>
           <span><Seats total={trip.seats_total} taken={trip.seats_taken} /> {trip.seats_total - trip.seats_taken} free</span>
         </div>
       </header>
       <Problem>{error}</Problem>
       {trip.note && <p className="note">{trip.note}</p>}
-      {isDriver ? <DriverSide v={data} refresh={refresh} /> : <RiderSide v={data} req={mine} refresh={refresh} />}
-      {going && ['open', 'departed'].includes(trip.status) && <ShareTrip trip={trip} driving={isDriver} plate={isDriver ? null : data.extra[going.id]?.contact?.plate} />}
+      {isDriver ? <DriverSide v={data} refresh={refresh} share={share} /> : <RiderSide v={data} req={mine} refresh={refresh} />}
+      {!isDriver && share}
       <TripMap trips={[{ id: trip.id, label: `${trip.origin} to ${trip.destination}`, from: [trip.origin_lat, trip.origin_lng], to: [trip.dest_lat, trip.dest_lng] }]} />
     </div>
   )
@@ -153,59 +154,83 @@ function RiderSide({ v, req, refresh }: { v: View; req?: SeatRequest; refresh: (
 function CheckIn({ req, refresh }: { req: SeatRequest; refresh: () => Promise<void> }) {
   const [code, setCode] = useState('')
   const { busy, error, act, setError } = useAction()
-  if (req.boarded_at) return <p className="ok">Checked in</p>
   const check = (value: string) => void act(async () => {
     if (!(await api.board(req.id, value))) { setCode(''); throw new Error('That code is not right. Ask your rider to read it again.') }
     await refresh()
   })
   return (
     <div className="checkin">
-      <CodeBoxes label="Rider’s code" value={code} wrong={!!error && !code} onChange={(v) => { if (v) setError(null); setCode(v) }} onFull={check} />
-      {busy && <p className="hint" role="status">Checking…</p>}
+      <CodeBoxes label={`${req.rider_name.split(' ')[0]}’s code`} value={code} wrong={!!error && !code} onChange={(v) => { if (v) setError(null); setCode(v) }} onFull={check} />
+      <p className="hint" role="status">{busy ? 'Checking…' : 'They read it out when they get in.'}</p>
       <Problem>{error}</Problem>
     </div>
   )
 }
 
-function DriverSide({ v, refresh }: { v: View; refresh: () => Promise<void> }) {
+/** One person on the driver's list: who they are, the last thing they said, and what to do next. */
+function Person({ req, chat, note, children }: { req: SeatRequest; chat?: ChatRow; note?: ReactNode; children?: ReactNode }) {
+  const first = req.rider_name.split(' ')[0]
+  return (
+    <div className="person">
+      <Link className="person-who" to={`/chats/${req.id}`} aria-label={`Message ${first}`}>
+        <i className="face" aria-hidden="true">{first.charAt(0).toUpperCase()}</i>
+        <span><b>{req.rider_name}{req.seats > 1 && <small>{req.seats} seats</small>}</b>
+          <span>{note ?? (chat?.last_id ? `${chat.last_mine ? 'You: ' : ''}${preview(chat.last_body!, chat.last_photo!)}` : 'No messages yet')}</span></span>
+      </Link>
+      <span className="person-do">
+        <Link className="ic" to={`/chats/${req.id}`} aria-hidden="true" tabIndex={-1}><MessageCircle />{!!chat?.unread && <em>{chat.unread}</em>}</Link>
+        {children}
+      </span>
+    </div>
+  )
+}
+
+function DriverSide({ v, refresh, share }: { v: View; refresh: () => Promise<void>; share: ReactNode }) {
   const trip = v.trip!
-  const cash = (n: number) => money(n, trip.currency)
   const { busy, error, act } = useAction()
+  const [checking, setChecking] = useState<number | null>(null)
   const riders = v.requests.filter((r) => r.status === 'accepted')
   const asking = v.requests.filter((r) => r.status === 'asked')
   const free = trip.seats_total - trip.seats_taken
   const total = riders.reduce((n, r) => n + r.price * r.seats, 0)
+  const open = trip.status === 'open', aboard = riders.filter((r) => r.boarded_at).length
   const move = (to: 'departed' | 'completed' | 'cancelled') => void act(async () => { await api.move(trip.id, to); await refresh() })
   const answer = (id: number, yes: boolean) => void act(async () => { await api.answer(id, yes); await refresh() })
-  const talk = (r: SeatRequest) => <ToChat id={r.id} name={r.rider_name} chat={v.extra[r.id]?.chat} />
   return (
     <>
-      <section className="deal">
-        <h2>{asking.length ? 'Asking for a seat' : trip.status === 'open' ? (riders.length ? 'Nobody else waiting' : 'Waiting for riders') : trip.status === 'departed' ? 'On the road' : trip.status === 'completed' ? 'Trip finished' : 'Trip cancelled'}</h2>
-        {trip.status === 'open' && !asking.length && <p className="hint">{cash(trip.price)} a seat. New requests show up here by themselves.</p>}
-        {asking.map((r) => <article key={r.id} className="request">
-          <h3>{r.rider_name} would like {r.seats === 1 ? 'a seat' : `${r.seats} seats`}</h3>
-          {talk(r)}
+      {asking.length > 0 && <section className="deal">
+        <h2>{asking.length === 1 ? 'Someone wants to join' : `${asking.length} people want to join`}</h2>
+        <ul className="people">{asking.map((r) => <li key={r.id} className="asker">
+          <Person req={r} chat={v.extra[r.id]?.chat} />
           <div className="row"><button className="btn" disabled={busy || r.seats > free} onClick={() => answer(r.id, true)}>Say yes</button>
             <SureButton sure="Decline" disabled={busy} onSure={() => answer(r.id, false)}>Not this time</SureButton></div>
           {r.seats > free && <p className="hint">{free === 0 ? 'Your car is full.' : `Only ${free} ${free === 1 ? 'seat is' : 'seats are'} left.`}</p>}
-        </article>)}
-      </section>
-      {riders.length > 0 && <section className="deal">
-        <h2>Your riders</h2>
-        <p className="hint">{cash(total)} to collect.</p>
-        {riders.map((r) => <article key={r.id} className="request">
-          <h3>{r.rider_name}, {r.seats} {r.seats === 1 ? 'seat' : 'seats'}</h3>
-          {(trip.status === 'open' || r.boarded_at) && <CheckIn req={r} refresh={refresh} />}
-          {v.extra[r.id]?.contact && <ContactLine c={v.extra[r.id].contact!} />}
-          {talk(r)}
-        </article>)}
+        </li>)}</ul>
+      </section>}
+
+      {(riders.length > 0 || !asking.length) && <section className="deal">
+        <h2>{trip.status === 'departed' ? 'On the road' : trip.status === 'completed' ? 'Trip finished' : trip.status === 'cancelled' ? 'Trip cancelled' : riders.length ? 'Riding with you' : 'Your car'}</h2>
+        {(riders.length > 0 || open) && <ul className="people">
+          {riders.map((r) => {
+            const extra = v.extra[r.id], first = r.rider_name.split(' ')[0]
+            return <li key={r.id}>
+              <Person req={r} chat={extra?.chat} note={r.boarded_at ? <span className="in"><Check aria-hidden />Checked in</span> : undefined}>
+                {extra?.contact && <a className="ic" href={`tel:${extra.contact.phone.replace(/ /g, '')}`} aria-label={`Call ${first}`} title={extra.contact.phone}><Phone aria-hidden /></a>}
+                {open && !r.boarded_at && <button type="button" className="btn quiet" aria-expanded={checking === r.id} aria-label={`Check in ${first}`} onClick={() => setChecking(checking === r.id ? null : r.id)}>Check in</button>}
+              </Person>
+              {open && !r.boarded_at && checking === r.id && <CheckIn req={r} refresh={refresh} />}
+            </li>
+          })}
+          {open && free > 0 && <li className="vacant"><i aria-hidden="true">{free}</i><span><b>{free === 1 ? 'seat still free' : 'seats still free'}</b><span>{riders.length ? 'Others can still ask.' : 'We’ll show people here as soon as they ask.'}</span></span></li>}
+        </ul>}
+        {riders.length > 0 && ['departed', 'completed'].includes(trip.status) && <p className="hint">{money(total, trip.currency)} from your riders, paid to you directly.</p>}
       </section>}
       <Problem>{error}</Problem>
       <div className="row">
-        {trip.status === 'open' && riders.some((r) => r.boarded_at) && <button className="btn red" disabled={busy} onClick={() => move('departed')}>Set off</button>}
+        {open && aboard > 0 && <button className="btn red" disabled={busy} onClick={() => move('departed')}>Set off</button>}
         {trip.status === 'departed' && <button className="btn red" disabled={busy} onClick={() => move('completed')}>We have arrived</button>}
-        {trip.status === 'open' && <SureButton sure="Cancel the trip" disabled={busy} onSure={() => move('cancelled')}>Cancel trip</SureButton>}
+        {share}
+        {open && <SureButton sure="Cancel the trip" disabled={busy} onSure={() => move('cancelled')}>Cancel trip</SureButton>}
       </div>
     </>
   )

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './loader.css'
 
 const OUT = [0.16, 1, 0.3, 1] as const
@@ -13,6 +13,14 @@ export const INTRO = shown ? 0 : 1.55
 /** Two bubbles meet, say the name, and open onto the page. Once per visit. */
 export function Splash() {
   const [on, setOn] = useState(INTRO > 0 && !played)
+  const page = useRef<HTMLDivElement>(null)
+  // It covers the screen without being `fixed`: Safari on iPhone paints its own
+  // bars in the colour of a fixed layer it sees while loading, and keeps it.
+  useEffect(() => {
+    const stay = () => { if (page.current) page.current.style.top = `${scrollY}px` }
+    stay(); addEventListener('scroll', stay, { passive: true })
+    return () => removeEventListener('scroll', stay)
+  }, [])
   useEffect(() => {
     if (!on) return
     try { sessionStorage.setItem('togethere:intro', '1') } catch { /* fine without */ }
@@ -22,7 +30,7 @@ export function Splash() {
   return (
     <AnimatePresence>
       {on && (
-        <motion.div className="splash" aria-hidden="true" onClick={() => setOn(false)} initial={{ clipPath: 'inset(0% 0% 0% 0%)' }} exit={{ clipPath: 'inset(0% 0% 100% 0%)' }} transition={{ duration: 0.75, ease: [0.76, 0, 0.24, 1] }}>
+        <motion.div ref={page} className="splash" aria-hidden="true" onClick={() => setOn(false)} initial={{ clipPath: 'inset(0% 0% 0% 0%)' }} exit={{ clipPath: 'inset(0% 0% 100% 0%)' }} transition={{ duration: 0.75, ease: [0.76, 0, 0.24, 1] }}>
           <div className="splash-row">
             <svg viewBox="0 0 62 30">
               <motion.path d="M15 0A15 15 0 0 0 15 30H30V15A15 15 0 0 0 15 0Z" fill="#15161a" initial={{ x: '-60vw' }} animate={{ x: [null, 0, -5, 0] }} transition={{ duration: 0.85, times: [0, 0.62, 0.8, 1], ease: 'easeOut' }} />

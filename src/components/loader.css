@@ -11,7 +11,7 @@
 @keyframes ld-spark { 0%, 51% { opacity: 0; transform: translateY(7px) } 57% { opacity: 1; transform: none } 74%, 100% { opacity: 0; transform: translateY(-5px) } }
 
 /* the first few moments of a visit */
-.splash { position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; background: #ffbe0b; color: #15161a; }
+.splash { position: absolute; top: 0; left: 0; right: 0; height: 100vh; height: 100lvh; z-index: 3000; touch-action: none; display: grid; place-items: center; background: #ffbe0b; color: #15161a; }
 .splash-row { display: flex; align-items: center; font-family: var(--sans); font-size: clamp(2.5rem, 10.5vmin, 6.5rem); font-weight: 700; line-height: 1; letter-spacing: -.045em; }
 .splash svg { height: .82em; overflow: visible; }
 .splash-word { overflow: hidden; padding: .1em 0 .22em; margin-bottom: -.12em; white-space: nowrap; }

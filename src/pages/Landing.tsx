@@ -100,7 +100,7 @@ function Opening({ doors }: { doors: Doors }) {
       </div>
       <GetGoing open={pick} onOpen={setPick} onFind={() => go(doors.find, { state: doors.findState })} onPost={() => go(doors.post, { state: doors.postState })} />
     </>}>
-      <h1 style={{ animationDelay: `${INTRO + 0.2}s` }}><Rise delay={INTRO + 0.15}>Share</Rise> <Rise delay={INTRO + 0.27}>the road.</Rise></h1>
+      <h1 style={{ animationDelay: `${INTRO + 0.2}s` }}><Rise delay={INTRO + 0.15}>Fill the car.</Rise> <Rise delay={INTRO + 0.27}>Free the road.</Rise></h1>
     </Dusk>
   )
 }
@@ -295,7 +295,7 @@ function Road({ doors }: { doors: Doors }) {
           </motion.div>
           <motion.div className="rd-shade" style={{ opacity: shade }} />
           <div className="rd-end">
-            <motion.h2 style={{ opacity: typeIn, y: type }}>Fill the car.<br />Free the road.</motion.h2>
+            <motion.h2 style={{ opacity: typeIn, y: type }}>Share<br />the road.</motion.h2>
             <motion.div className="rd-act" style={{ opacity: act }} inert={!ready || undefined}>
               <Go to={doors.find} state={doors.findState} dark>Find a ride</Go><Link className="pill ghost" to={doors.post} state={doors.postState}>Post a ride</Link>
             </motion.div>

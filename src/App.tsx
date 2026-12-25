@@ -6,6 +6,7 @@ import { Logo } from './components/Logo'
 import { ScrollBar } from './components/ScrollBar'
 import { Tour } from './components/Tour'
 import { useOnline } from './lib/install'
+import { api, usePoll, useWaiting } from './lib/data'
 import { useSession } from './lib/session'
 import { Landing } from './pages/Landing'
 import { SignIn } from './pages/SignIn'
@@ -18,8 +19,17 @@ const Find = lazy(() => import('./pages/Find'))
 const Post = lazy(() => import('./pages/Post'))
 const TripPage = lazy(() => import('./pages/Trip'))
 
-function Shell() {
+/** How many messages are waiting, checked gently while the app is in use. */
+function Unread() {
   const { uid } = useSession()
+  const { pathname } = useLocation()
+  const count = useWaiting()
+  usePoll(async () => { if (!pathname.startsWith('/chats')) await api.chats() }, [uid, pathname], 20000) // the chats screen keeps its own list fresh
+  return count ? <em className="nav-new" aria-label={`${count} new`}>{count > 99 ? '99+' : count}</em> : null
+}
+
+function Shell() {
+  const { uid, profile } = useSession()
   const online = useOnline()
   return (
     <>
@@ -30,7 +40,7 @@ function Shell() {
           <NavLink to="/find"><Search aria-hidden />Find</NavLink>
           <NavLink to="/post"><CirclePlus aria-hidden />Post</NavLink>
           <NavLink to="/mine"><CarFront aria-hidden />My trips</NavLink>
-          <NavLink to="/chats"><MessageCircle aria-hidden />Chats</NavLink>
+          <NavLink to="/chats"><MessageCircle aria-hidden />Chats{profile && <Unread />}</NavLink>
           <NavLink to="/me"><UserRound aria-hidden />Me</NavLink>
         </nav>
       </header>
@@ -72,7 +82,7 @@ export function App() {
           <Route path="/find" element={<Find />} />
           <Route path="/post" element={<Post />} />
           <Route path="/mine" element={<Mine />} />
-          <Route path="/chats" element={<Chats />} />
+          <Route path="/chats/:id?" element={<Chats />} />
           <Route path="/me" element={<Me />} />
           <Route path="/trips/:id" element={<TripPage />} />
         </Route>

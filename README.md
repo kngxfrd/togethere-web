@@ -13,7 +13,7 @@ It works in any country. Place search answers from a built-in list first (about 
 ## How a trip works
 
 1. A driver adds a car and posts a trip: places, time, seats and the price of a seat.
-2. A rider asks for a seat. That opens a private chat, so they can get to know each other and choose a meeting point.
+2. A rider asks for a seat. That opens a private chat, so they can get to know each other, send pictures or their location, and choose a meeting point.
 3. The driver says yes or no. A yes takes the seat and shares phone numbers and the number plate.
 4. At pickup the rider reads out a four-digit code, and the driver checks them in.
 5. The driver sets off, then marks the trip as arrived.
@@ -75,6 +75,7 @@ There is no server code. The browser talks to Amplify's Data API as the signed-i
 |---|---|
 | Open trips | Anyone signed in |
 | A seat request and its chat | That rider and that driver |
+| Pictures in a chat | That rider and that driver. They are shrunk on the phone, lose any saved location, and are kept in the database |
 | Phone number and plate | The two of them, once the driver says yes |
 | Boarding code | The rider only |
 

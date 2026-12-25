@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { backend, explain } from './backend'
+import type { Shot } from './photo'
 
 export type Trip = {
   id: number; driver_id: string; driver_name: string; car: string
@@ -15,7 +16,12 @@ export type SeatRequest = {
   id: number; trip_id: number; rider_id: string; rider_name: string; seats: number; price: number
   status: 'asked' | 'accepted' | 'declined' | 'withdrawn'; boarded_at: string | null
 }
-export type Message = { id: number; request_id: number; sender_id: string; body: string; created_at: string }
+export type Message = { id: number; request_id: number; sender_id: string; body: string; created_at: string; photo: boolean; photo_w: number | null; photo_h: number | null }
+export type ChatRow = {
+  request_id: number; trip_id: number; name: string; driving: boolean; status: SeatRequest['status']; seats: number
+  trip_status: Trip['status']; origin: string; destination: string; departs_at: string; unread: number
+  last_id: number | null; last_body: string | null; last_photo: boolean | null; last_mine: boolean | null; last_at: string | null; last_seen: boolean
+}
 export type Contact = { full_name: string; phone: string; car: string | null; plate: string | null }
 export type Role = 'commuter' | 'driver'
 export type Profile = { id: string; full_name: string; phone: string; role: Role; car: string | null; plate: string | null }
@@ -25,6 +31,11 @@ async function take<T>(query: PromiseLike<{ data: unknown; error: unknown }>): P
   if (error) throw new Error(explain(error))
   return data as T
 }
+
+// Messages not read yet. Every look at the chat list updates it, wherever it was made.
+let waiting = 0
+const onWaiting = new Set<() => void>()
+export const useWaiting = () => useSyncExternalStore((f) => { onWaiting.add(f); return () => onWaiting.delete(f) }, () => waiting)
 
 export const api = {
   /** Open trips, optionally only those that start or end within about `km` of a spot. */
@@ -51,12 +62,27 @@ export const api = {
     (await take<{ code: string } | null>(backend().from('boarding_codes').select('code').eq('request_id', request).maybeSingle()))?.code ?? null,
   contact: async (request: number) =>
     (await take<Contact[]>(backend().rpc('trip_contacts', { p_request: request })))[0] ?? null,
-  messages: async (request: number) =>
-    (await take<Message[]>(backend().from('messages').select('*').eq('request_id', request)
-      .order('id', { ascending: false }).limit(100))).reverse(),
-  /** The newest messages across several chats, newest first. */
-  latest: (requests: number[]) =>
-    take<Message[]>(backend().from('messages').select('*').in('request_id', requests).order('id', { ascending: false }).limit(200)),
+  /** Every chat with its last message and how many are new. */
+  chats: async () => {
+    const all = await take<ChatRow[]>(backend().rpc('my_chats'))
+    waiting = all.reduce((n, c) => n + c.unread, 0)
+    onWaiting.forEach((f) => f())
+    return all
+  },
+  /** The latest messages, oldest first; or the ones just before `before`. */
+  messages: async (request: number, count: number, before?: number) => {
+    let q = backend().from('messages').select('*').eq('request_id', request)
+    if (before) q = q.lt('id', before)
+    return (await take<Message[]>(q.order('id', { ascending: false }).limit(count))).reverse()
+  },
+  messagesAfter: (request: number, id: number) =>
+    take<Message[]>(backend().from('messages').select('*').eq('request_id', request).gt('id', id).order('id').limit(200)),
+  reads: (request: number) => take<{ user_id: string; last_id: number }[]>(backend().from('chat_reads').select('user_id, last_id').eq('request_id', request)),
+  read: (request: number, last: number) => take(backend().rpc('read_chat', { p_request: request, p_last: last })),
+  photo: async (message: number) =>
+    (await take<{ data: string } | null>(backend().from('message_photos').select('data').eq('message_id', message).maybeSingle()))?.data ?? null,
+  sendPhoto: (request: number, shot: Shot, caption: string) =>
+    take<number>(backend().rpc('send_photo', { p_request: request, p_data: shot.data, p_w: shot.w, p_h: shot.h, p_caption: caption })),
   say: (request: number, body: string) => take(backend().from('messages').insert({ request_id: request, body })),
   /** Asks for seats at the driver's price, with a first message if there is one. */
   ask: (trip: number, seats: number, message: string) =>

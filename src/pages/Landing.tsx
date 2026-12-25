@@ -24,7 +24,14 @@ const smooth = (t: number) => t * t * (3 - 2 * t)
 const under = (w: number, h: number) => (w <= h ? 70 : h <= 520 ? 60 : 78)
 
 function useView() {
-  const read = () => ({ w: document.documentElement.clientWidth, h: window.innerHeight })
+  // The pinned sections are 100lvh tall: the whole screen, also behind a phone's address bar.
+  const read = () => {
+    const probe = document.createElement('i')
+    probe.style.cssText = 'position:absolute;visibility:hidden;height:100vh;height:100lvh'
+    document.body.append(probe)
+    const h = probe.offsetHeight; probe.remove()
+    return { w: document.documentElement.clientWidth, h: h || window.innerHeight }
+  }
   const [v, set] = useState(read)
   useEffect(() => {
     let last = read()

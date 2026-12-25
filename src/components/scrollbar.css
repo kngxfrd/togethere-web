@@ -29,10 +29,10 @@ html.own-scroll::-webkit-scrollbar { display: none !important; width: 0 !importa
 /* Chats, menus and text boxes: the same shape, quieter. */
 @supports selector(::-webkit-scrollbar) {
   @media (hover: hover) and (pointer: fine) {
-    :is(.chat-log, .place-list, textarea)::-webkit-scrollbar { width: 12px; }
-    :is(.chat-log, .place-list, textarea)::-webkit-scrollbar-track { background: none; margin: 8px 0; }
-    :is(.chat-log, .place-list, textarea)::-webkit-scrollbar-thumb { min-height: 32px; border: 4px solid transparent; border-radius: 99px; background: #b9b9bd padding-box; }
-    :is(.chat-log, .place-list, textarea)::-webkit-scrollbar-thumb:hover { background-color: var(--ink); }
+    :is(.thread-log, .chat-list, .place-list, textarea)::-webkit-scrollbar { width: 12px; }
+    :is(.thread-log, .chat-list, .place-list, textarea)::-webkit-scrollbar-track { background: none; margin: 8px 0; }
+    :is(.thread-log, .chat-list, .place-list, textarea)::-webkit-scrollbar-thumb { min-height: 32px; border: 4px solid transparent; border-radius: 99px; background: #b9b9bd padding-box; }
+    :is(.thread-log, .chat-list, .place-list, textarea)::-webkit-scrollbar-thumb:hover { background-color: var(--ink); }
   }
 }
-@supports not selector(::-webkit-scrollbar) { :is(.chat-log, .place-list, textarea) { scrollbar-width: thin; scrollbar-color: #b9b9bd transparent; } }
+@supports not selector(::-webkit-scrollbar) { :is(.thread-log, .chat-list, .place-list, textarea) { scrollbar-width: thin; scrollbar-color: #b9b9bd transparent; } }

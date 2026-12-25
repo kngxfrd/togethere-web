@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import { Phone, Share2 } from 'lucide-react'
 import { money } from '../lib/money'
 import { Car } from '../components/Car'
@@ -7,25 +7,26 @@ import '../components/car.css'
 import { Loader } from '../components/Loader'
 import { CodeBoxes } from '../components/Flow'
 import { TripMap } from '../components/TripMap'
-import { Chat, Problem, Seats, Stepper, SureButton } from '../components/ui'
-import { api, clock, dayName, useAction, usePoll, type Contact, type Message, type SeatRequest, type Trip } from '../lib/data'
+import { preview } from '../components/Thread'
+import '../components/thread.css'
+import { Problem, Seats, Stepper, SureButton } from '../components/ui'
+import { api, clock, dayName, useAction, usePoll, type ChatRow, type Contact, type SeatRequest, type Trip } from '../lib/data'
 import { useSession } from '../lib/session'
 
-type Extra = { contact: Contact | null; messages: Message[]; code: string | null }
+type Extra = { contact: Contact | null; chat?: ChatRow; code: string | null }
 type View = { trip: Trip | null; requests: SeatRequest[]; extra: Record<number, Extra> }
 
 async function load(id: number, uid: string): Promise<View> {
   const trip = await api.trip(id)
   if (!trip) return { trip: null, requests: [], extra: {} }
-  const requests = await api.requests(id)
+  const [requests, chats] = await Promise.all([api.requests(id), api.chats()])
   const live = requests.filter((r) => ['asked', 'accepted'].includes(r.status) || r.rider_id === uid)
   const extra = Object.fromEntries(await Promise.all(live.map(async (r) => {
-    const [contact, messages, code] = await Promise.all([
+    const [contact, code] = await Promise.all([
       r.status === 'accepted' ? api.contact(r.id) : null,
-      api.messages(r.id),
       r.status === 'accepted' && r.rider_id === uid ? api.code(r.id) : null,
     ])
-    return [r.id, { contact, messages, code }] as const
+    return [r.id, { contact, code, chat: chats.find((c) => c.request_id === r.id) }] as const
   })))
   return { trip, requests, extra }
 }
@@ -45,11 +46,8 @@ function ShareTrip({ trip, driving, plate }: { trip: Trip; driving: boolean; pla
 
 export default function TripPage() {
   const id = Number(useParams().id)
-  const { hash } = useLocation()
   const { uid } = useSession()
   const { data, error, loading, refresh } = usePoll(() => load(id, uid!), [id, uid], 4000)
-  const ready = !!data?.trip
-  useEffect(() => { if (ready && hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'center' }) }, [ready, hash])
   if (loading) return <Loader label="Opening the trip" />
   if (!data) return <div className="wait"><Problem>{error}</Problem><button className="btn" onClick={() => void refresh()}>Try again</button></div>
   if (!data.trip) return <div className="wait"><h1>This trip is not available</h1><p>It has left, been cancelled, or never existed.</p><Link className="btn" to="/find">Find another ride</Link></div>
@@ -71,7 +69,7 @@ export default function TripPage() {
       </header>
       <Problem>{error}</Problem>
       {trip.note && <p className="note">{trip.note}</p>}
-      {isDriver ? <DriverSide v={data} uid={uid!} refresh={refresh} /> : <RiderSide v={data} req={mine} uid={uid!} refresh={refresh} />}
+      {isDriver ? <DriverSide v={data} refresh={refresh} /> : <RiderSide v={data} req={mine} refresh={refresh} />}
       {going && ['open', 'departed'].includes(trip.status) && <ShareTrip trip={trip} driving={isDriver} plate={isDriver ? null : data.extra[going.id]?.contact?.plate} />}
       <TripMap trips={[{ id: trip.id, label: `${trip.origin} to ${trip.destination}`, from: [trip.origin_lat, trip.origin_lng], to: [trip.dest_lat, trip.dest_lng] }]} />
     </div>
@@ -88,9 +86,21 @@ function ContactLine({ c }: { c: Contact }) {
   )
 }
 
+/** The door to the full chat, with the last thing said on it. */
+function ToChat({ id, name, chat }: { id: number; name: string; chat?: ChatRow }) {
+  const first = name.split(' ')[0]
+  return (
+    <Link className="to-chat" to={`/chats/${id}`} aria-label={`Message ${first}`}>
+      <i className="face" aria-hidden="true">{name.charAt(0).toUpperCase()}</i>
+      <span><b>{first}</b><span>{chat?.last_id ? `${chat.last_mine ? 'You: ' : ''}${preview(chat.last_body!, chat.last_photo!)}` : 'Say hello and pick a meeting point.'}</span></span>
+      <em>{chat?.unread ? `${chat.unread} new` : 'Message'}</em>
+    </Link>
+  )
+}
+
 const HELLO = ['Hi, is there still room?', 'Where would be a good place to meet?', 'Can I bring one bag?', 'Do you often drive this way?']
 
-function RiderSide({ v, req, uid, refresh }: { v: View; req?: SeatRequest; uid: string; refresh: () => Promise<void> }) {
+function RiderSide({ v, req, refresh }: { v: View; req?: SeatRequest; refresh: () => Promise<void> }) {
   const trip = v.trip!
   const cash = (n: number) => money(n, trip.currency)
   const { busy, error, act } = useAction()
@@ -131,7 +141,7 @@ function RiderSide({ v, req, uid, refresh }: { v: View; req?: SeatRequest; uid: 
         <div><h3>Your boarding code</h3><p>Check the plate matches, get in, then read this to the driver.</p></div>
         <span className="plate" aria-label={`Code ${extra.code.split('').join(' ')}`}>{extra.code}</span></div>}
       {extra?.contact && <ContactLine c={extra.contact} />}
-      {extra && <Chat id={req.id} uid={uid} busy={busy} title={`Chat with ${driver}`} ideas={HELLO} messages={extra.messages} onSay={(s) => act(async () => { await api.say(req.id, s); await refresh() })} />}
+      {extra && <ToChat id={req.id} name={trip.driver_name} chat={extra.chat} />}
       <p className="hint">{cash(req.price * req.seats)} for {req.seats === 1 ? 'your seat' : `${req.seats} seats`}, paid to {driver} directly.</p>
       {trip.status === 'open' && !req.boarded_at &&
         <div><SureButton sure={inCar ? 'Give up my seat' : 'Take it back'} disabled={busy} onSure={() => void act(async () => { await api.leave(req.id); await refresh() })}>{inCar ? 'I can’t make it' : 'Take back my request'}</SureButton></div>}
@@ -157,7 +167,7 @@ function CheckIn({ req, refresh }: { req: SeatRequest; refresh: () => Promise<vo
   )
 }
 
-function DriverSide({ v, uid, refresh }: { v: View; uid: string; refresh: () => Promise<void> }) {
+function DriverSide({ v, refresh }: { v: View; refresh: () => Promise<void> }) {
   const trip = v.trip!
   const cash = (n: number) => money(n, trip.currency)
   const { busy, error, act } = useAction()
@@ -167,8 +177,7 @@ function DriverSide({ v, uid, refresh }: { v: View; uid: string; refresh: () => 
   const total = riders.reduce((n, r) => n + r.price * r.seats, 0)
   const move = (to: 'departed' | 'completed' | 'cancelled') => void act(async () => { await api.move(trip.id, to); await refresh() })
   const answer = (id: number, yes: boolean) => void act(async () => { await api.answer(id, yes); await refresh() })
-  const talk = (r: SeatRequest) => <Chat id={r.id} uid={uid} busy={busy} title={`Chat with ${r.rider_name.split(' ')[0]}`} ideas={['Hi! Where are you setting off from?', 'I can meet you at the main gate.', 'One small bag is fine.']}
-    messages={v.extra[r.id]?.messages ?? []} onSay={(s) => act(async () => { await api.say(r.id, s); await refresh() })} />
+  const talk = (r: SeatRequest) => <ToChat id={r.id} name={r.rider_name} chat={v.extra[r.id]?.chat} />
   return (
     <>
       <section className="deal">

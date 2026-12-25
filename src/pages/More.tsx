@@ -27,7 +27,7 @@ const FAQ: [string, string][] = [
   ['Which countries does it work in?', 'Any of them. Search for an area, street, school or landmark, or drop a pin on the map. Each trip is priced in the currency its owner chooses, and we suggest the local one.'],
   ['How do I pay?', 'You pay the car owner directly, in whatever way you both choose. Togethere does not take payments, hold money or add a fee.'],
   ['Who sets the price?', 'The driver. They set one price per seat when they post the trip, and everyone sees it before asking. There is no bargaining.'],
-  ['Can I talk to the driver first?', 'Yes. Asking for a seat opens a private chat, before anything is booked. Use it to get to know each other, ask about bags or stops, and choose where to meet.'],
+  ['Can I talk to the driver first?', 'Yes. Asking for a seat opens a private chat, before anything is booked. Send messages, pictures or your location, get to know each other, ask about bags or stops, and choose where to meet.'],
   ['How does this help with traffic?', 'The car is making the trip anyway. Each seat that gets filled moves one more person without putting another vehicle on the road or another person in the queue.'],
   ['Can I give up my seat?', 'Yes, until the driver checks you in. The seat goes straight back on sale for someone else.'],
   ['What happens if the owner cancels?', 'The trip shows as cancelled on your trips page and any open requests close. You have not paid anything through Togethere, so there is nothing to refund.'],

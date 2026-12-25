@@ -1,4 +1,4 @@
-// Keeps the app's own files so it opens without a connection. Trips, offers and
+// Keeps the app's own files so it opens without a connection. Trips, chats and
 // messages come from the backend's own address and are never stored here.
 const CACHE = 'togethere-1'
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/icon.svg'])).then(() => self.skipWaiting())) })

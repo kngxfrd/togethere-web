@@ -1,5 +1,5 @@
 .loader { min-height: 62vh; display: grid; align-content: center; justify-items: center; gap: .9rem; font-weight: 600; letter-spacing: -.01em; color: #5a5d66; font-size: .9375rem; }
-.loader p { margin: 0; }
+.loader p { margin: 0; } .opening .loader { min-height: 100dvh; }
 .loader svg { width: clamp(120px, 17vmin, 180px); overflow: visible; }
 .loader-road { stroke: #15161a; stroke-width: 1; stroke-dasharray: 9 7; animation: ld-road .5s linear infinite; }
 .loader-l, .loader-r { transform-box: fill-box; animation: ld-l 1.7s cubic-bezier(.6, 0, .3, 1) infinite; transform-origin: 100% 100%; }

@@ -77,7 +77,7 @@ export function Me() {
       <p role="status" className="ok">{said}</p>
       <section className="safety"><h2>Stay safe</h2>
         <ul><li>Meet in a public place and match the number plate before you get in.</li><li>Open your trip and press “Share this trip” so someone you trust knows the plan.</li><li>Only read out your code once you are at the car.</li><li>Chat before you travel, and stop if something feels wrong.</li><li>Your phone number is hidden until a ride is confirmed, and again once the trip ends.</li></ul></section>
-      <div><button type="button" className="btn quiet" onClick={() => go('/find', { state: { tour: true } })}>Take the tour again</button></div>
+      <div><button type="button" className="btn quiet" onClick={() => go(p.role === 'driver' ? '/post' : '/find', { state: { tour: true } })}>Take the tour again</button></div>
       <Install />
       <hr />
       <button className="btn quiet" onClick={() => void signOut().then(() => go('/'))}>Sign out</button>

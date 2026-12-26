@@ -26,7 +26,7 @@ export type ChatRow = {
 }
 export type Contact = { full_name: string; phone: string; car: string | null; plate: string | null }
 export type Role = 'commuter' | 'driver'
-export type Profile = { id: string; full_name: string; phone: string; role: Role; car: string | null; plate: string | null }
+export type Profile = { id: string; full_name: string; phone: string; role: Role; car: string | null; plate: string | null; created_at?: string }
 
 async function take<T>(query: PromiseLike<{ data: unknown; error: unknown }>): Promise<T> {
   const { data, error } = await query

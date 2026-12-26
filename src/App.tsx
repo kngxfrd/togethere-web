@@ -15,7 +15,9 @@ import { Me } from './pages/Me'
 import { Mine } from './pages/Mine'
 
 // The map library is only needed on these screens.
-const Find = lazy(() => import('./pages/Find'))
+const findPage = () => import('./pages/Find')
+const Find = lazy(findPage)
+if (location.pathname.startsWith('/find')) void findPage().catch(() => {}) // fetched while we look for the sign-in, so the app opens in one go
 const Post = lazy(() => import('./pages/Post'))
 const TripPage = lazy(() => import('./pages/Trip'))
 
@@ -45,7 +47,7 @@ function Shell() {
         </nav>
       </header>
       {!online && <p className="offline" role="status">You are offline. Trips will refresh when you are back.</p>}
-      <main id="main"><Suspense fallback={<Loader />}><Outlet /></Suspense></main>
+      <main id="main"><Suspense fallback={<Loader quiet />}><Outlet /></Suspense></main>
       <Tour />
     </>
   )
@@ -54,7 +56,7 @@ function Shell() {
 function SignedIn() {
   const { uid, profile, loading } = useSession()
   const here = useLocation()
-  if (loading) return <Loader label="Checking sign-in" />
+  if (loading) return <div className="opening"><Loader quiet /></div>
   if (!uid) return <Navigate to="/sign-in" replace state={{ from: here.pathname + here.search }} />
   if (!profile && here.pathname !== '/me') return <Navigate to="/me" replace />
   return <Shell />

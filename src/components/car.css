@@ -16,7 +16,6 @@
 .ride-car { grid-row: span 2; overflow: hidden; padding: .3rem 0; border-radius: 14px; } .ride-car .car { transition: translate .7s var(--ease); } .ride:is(:hover, :focus-visible) .car { translate: 5px 0; } .ride:is(:hover, :focus-visible) .car-spin { animation: car-turn .9s linear infinite; }
 .ride-main { display: grid; gap: .16rem; min-width: 0; line-height: 1.3; font-size: .875rem; color: var(--soft); } .ride-main time { font-weight: 600; color: var(--ink); } .ride-main b { font: 700 1.125rem/1.12 var(--sans); font-stretch: 118%; letter-spacing: -.045em; color: var(--ink); overflow-wrap: anywhere; } .ride .board-seats { margin-top: .25rem; color: var(--ink); }
 .ride .board-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .6rem; padding-top: .3rem; text-align: left; } .ride .board-price b { font-size: 1.1875rem; }
-.find .day { margin: .6rem 0 .7rem; }
 @media (max-width: 420px) { .ride { grid-template-columns: 7.4rem minmax(0, 1fr); gap: .2rem .9rem; padding: .9rem; } }
 
 /* the same car on its trip, and on its owner's card */

@@ -7,7 +7,7 @@ import { Car } from '../components/Car'
 import { Loader } from '../components/Loader'
 import { TripMap } from '../components/TripMap'
 import { Problem, Seats } from '../components/ui'
-import { api, clock, dayName, shortDay, usePoll, type SeatRequest, type Spot, type Trip } from '../lib/data'
+import { api, clock, shortDay, usePoll, type SeatRequest, type Spot, type Trip } from '../lib/data'
 import { guessCurrency, money } from '../lib/money'
 import { countryOf, nameOf } from '../lib/dial'
 import { away, countryFinder, plain, whereAmI } from '../lib/places'
@@ -92,13 +92,6 @@ export default function Find() {
     return { trips: list, wide: placed && !close.length && list.length > 0 }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, shown, ends, mine, by, status])
-  const groups = useMemo(() => {
-    if (by !== 'soonest') return trips.length ? [['Trips', trips] as [string, Trip[]]] : []
-    const m = new Map<string, Trip[]>()
-    for (const t of trips) m.set(dayName(t.departs_at), [...(m.get(dayName(t.departs_at)) ?? []), t])
-    return [...m]
-  }, [trips, by])
-  const oneDay = by === 'soonest'
   const busy = loading || waiting
   const km = (n: number) => (n < 1 ? 'under 1' : Math.round(n))
 
@@ -142,26 +135,23 @@ export default function Find() {
           </div>
         ))}
         {wide && <p className="hint">Nothing within {NEAR} km, so here are trips up to {WIDE} km away.</p>}
-        {groups.map(([day, list]) => (
-          <section key={day} aria-label={day}>
-            {oneDay && <h2 className="day">{day}</h2>}
-            <ul className="rides">
-              {list.map((t) => {
-                const s = status.get(t.id)
-                return (
-                  <li key={t.id} onMouseEnter={() => setHover(t.id)} onMouseLeave={() => setHover(null)}>
-                    <Link to={`/trips/${t.id}`} className="ride" onFocus={() => setHover(t.id)} onBlur={() => setHover(null)}>
-                      <span className="ride-car"><Car car={t.car} /></span>
-                      <span className="ride-main"><time dateTime={t.departs_at}>{oneDay ? '' : `${shortDay(t.departs_at)}, `}{clock(t.departs_at)}</time><b>{t.destination}</b><span>from {t.origin}</span><span>{t.driver_id === uid ? 'You' : t.driver_name}, {t.car}</span>{placed && <span className="gap">{[from && `Leaves ${km(gap(t).start)} km from ${near ? 'you' : ends.from.title ?? ends.from.name}`, to && `${from ? 'arrives' : 'Arrives'} ${km(gap(t).stop)} km from ${ends.to.title ?? ends.to.name}`].filter(Boolean).join(', ')}</span>}
-                        <span className="board-seats"><Seats total={t.seats_total} taken={t.seats_taken} />{t.seats_taken >= t.seats_total && <em className="tag-declined">Full</em>}{s && <em className={`tag-${s}`}>{BADGE[s]}</em>}</span></span>
-                      <span className="board-price"><b>{money(t.price, t.currency)}</b><span>a seat</span></span>
-                    </Link>
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
-        ))}
+        {trips.length > 0 && (
+          <ul className="rides" aria-label="Rides">
+            {trips.map((t) => {
+              const s = status.get(t.id)
+              return (
+                <li key={t.id} onMouseEnter={() => setHover(t.id)} onMouseLeave={() => setHover(null)}>
+                  <Link to={`/trips/${t.id}`} className="ride" onFocus={() => setHover(t.id)} onBlur={() => setHover(null)}>
+                    <span className="ride-car"><Car car={t.car} /></span>
+                    <span className="ride-main"><time dateTime={t.departs_at}>{shortDay(t.departs_at)}, {clock(t.departs_at)}</time><b>{t.destination}</b><span>from {t.origin}</span><span>{t.driver_id === uid ? 'You' : t.driver_name}, {t.car}</span>{placed && <span className="gap">{[from && `Leaves ${km(gap(t).start)} km from ${near ? 'you' : ends.from.title ?? ends.from.name}`, to && `${from ? 'arrives' : 'Arrives'} ${km(gap(t).stop)} km from ${ends.to.title ?? ends.to.name}`].filter(Boolean).join(', ')}</span>}
+                      <span className="board-seats"><Seats total={t.seats_total} taken={t.seats_taken} />{t.seats_taken >= t.seats_total && <em className="tag-declined">Full</em>}{s && <em className={`tag-${s}`}>{BADGE[s]}</em>}</span></span>
+                    <span className="board-price"><b>{money(t.price, t.currency)}</b><span>a seat</span></span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        )}
       </div>
       <TripMap active={hover} onPick={(id) => go(`/trips/${id}`)}
         trips={trips.map((t) => ({ id: t.id, label: `${t.origin} to ${t.destination}`, from: [t.origin_lat, t.origin_lng], to: [t.dest_lat, t.dest_lng] }))} />

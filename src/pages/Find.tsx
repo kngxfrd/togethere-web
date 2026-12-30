@@ -114,6 +114,14 @@ export default function Find() {
           : old.length > 0 && <p className="recent"><span>Recent</span>{old.map((r) => <button key={label(r)} type="button" onClick={() => change(r)}>{label(r)}</button>)}</p>}
         <div className="sift" role="group" aria-label="Show trips by where they leave or by your request">{[FILTERS.slice(0, 2), FILTERS.slice(2)].map((half, n) => <span key={n}>{half.map(([v, t]) => (
           <button key={v} type="button" className={v === 'near' ? 'sift-near' : undefined} aria-pressed={mine === v} onClick={() => (v === 'near' ? lookAround() : setMine(v))}>{v === 'near' && <MapPin aria-hidden size={15} />}{t}</button>))}</span>)}</div>
+        <p className="tally">
+          {by === 'soonest' ? 'Rides' : 'Rides,'}{' '}
+          {/* The end of the sentence is the control: the real menu lies unseen on top of the words. */}
+          <span className="tally-by">
+            <motion.span key={by} aria-hidden initial={still ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}>{ORDERS.find(([v]) => v === by)![1].toLowerCase()}<ChevronDown size={18} strokeWidth={2.5} /></motion.span>
+            <select aria-label="Sort trips" value={by} onChange={(e) => setOrder(e.target.value as Order)}>{ORDERS.filter(([v]) => v !== 'closest' || placed).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
+          </span>
+        </p>
         <Problem>{error}</Problem>
         {busy && !trips.length && <div className="loader-in"><Loader label={near ? 'Looking for rides around you' : 'Looking for trips'} /></div>}
         {waiting && <p className="hint">If your browser asks, allow your location so we can find rides near you.</p>}
@@ -134,16 +142,6 @@ export default function Find() {
           </div>
         ))}
         {wide && <p className="hint">Nothing within {NEAR} km, so here are trips up to {WIDE} km away.</p>}
-        {trips.length > 0 && (
-          <p className="tally">
-            {by === 'soonest' ? 'Rides' : 'Rides,'}{' '}
-            {/* The end of the sentence is the control: the real menu lies unseen on top of the words. */}
-            <span className="tally-by">
-              <motion.span key={by} aria-hidden initial={still ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}>{ORDERS.find(([v]) => v === by)![1].toLowerCase()}<ChevronDown size={18} strokeWidth={2.5} /></motion.span>
-              <select aria-label="Sort trips" value={by} onChange={(e) => setOrder(e.target.value as Order)}>{ORDERS.filter(([v]) => v !== 'closest' || placed).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
-            </span>
-          </p>
-        )}
         {groups.map(([day, list]) => (
           <section key={day} aria-label={day}>
             {oneDay && <h2 className="day">{day}</h2>}

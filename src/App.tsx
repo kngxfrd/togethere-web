@@ -7,6 +7,7 @@ import { ScrollBar } from './components/ScrollBar'
 import { Tour } from './components/Tour'
 import { useOnline } from './lib/install'
 import { api, usePoll, useWaiting } from './lib/data'
+import { movedPage } from './lib/fresh'
 import { useSession } from './lib/session'
 import { Landing } from './pages/Landing'
 import { SignIn } from './pages/SignIn'
@@ -74,7 +75,7 @@ class Catch extends Component<{ children: ReactNode }, { broken: boolean }> {
 
 export function App() {
   const { pathname } = useLocation()
-  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  useEffect(() => { window.scrollTo(0, 0); movedPage() }, [pathname])
   return (
     <Catch>
       <Routes>

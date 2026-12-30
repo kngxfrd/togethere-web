@@ -52,8 +52,9 @@ export function PhoneField({ value, onChange, autoFocus }: { value: Tel; onChang
         <div className="tel-pick">
           <div className="tel-find"><Field label="Search country or code" value={find} role="combobox" aria-expanded="true" aria-controls={`${id}-l`} aria-activedescendant={shown[at] ? `${id}-${shown[at].id}` : undefined} autoComplete="off" autoCorrect="off" spellCheck={false} end={<i />}
             onChange={(e) => { setFind(e.target.value); setAt(0) }} onKeyDown={keys} /></div>
-          <ul ref={list} id={`${id}-l`} role="listbox" aria-label="Countries">
-            {shown.map((c, n) => <li key={c.id} id={`${id}-${c.id}`} role="option" aria-selected={c.id === country} className={n === at ? 'on' : ''} onPointerDown={(e) => { if (e.pointerType === 'mouse') e.preventDefault() }} onClick={() => pick(c.id)}><i><Flag country={c.id} /></i><span>{c.name}</span><b>{c.code}</b></li>)}
+          {/* A press, by mouse or finger, must not take the focus: losing it closes the list before the choice counts. */}
+          <ul ref={list} id={`${id}-l`} role="listbox" aria-label="Countries" onMouseDown={(e) => e.preventDefault()}>
+            {shown.map((c, n) => <li key={c.id} id={`${id}-${c.id}`} role="option" aria-selected={c.id === country} className={n === at ? 'on' : ''} onClick={() => pick(c.id)}><i><Flag country={c.id} /></i><span>{c.name}</span><b>{c.code}</b></li>)}
           </ul>
           {!shown.length && <p className="fx-help">No country matches. Try its name or its code.</p>}
         </div>

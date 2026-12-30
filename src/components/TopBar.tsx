@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Logo } from './Logo'
 import { INTRO } from './Splash'
+import { useSession } from '../lib/session'
 import type { Doors } from '../pages/More'
 import './topbar.css'
 
@@ -16,6 +17,7 @@ const Wide = ({ children }: { children: string }) => <span className="reach" dat
     in the colour of whatever is behind it. */
 export function TopBar({ doors, uid }: { doors: Doors; uid: string | null }) {
   const still = useReducedMotion()
+  const { loading, known } = useSession()
   const menu = useRef<HTMLDialogElement>(null)
   const [at, setAt] = useState('photo')
   useEffect(() => {
@@ -31,7 +33,7 @@ export function TopBar({ doors, uid }: { doors: Doors; uid: string | null }) {
     return () => { window.removeEventListener('scroll', on); mo.disconnect() }
   }, [])
   const shut = () => menu.current?.close()
-  const me = uid ? { to: '/mine', name: 'My trips' } : { to: '/sign-in', name: 'Sign in' }
+  const me = uid || (loading && known) ? { to: '/mine', name: 'My trips' } : { to: '/sign-in', name: 'Sign in' }
   return (
     <motion.header className="top" data-at={at} initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.9, delay: INTRO + 0.5 }}>
       <nav className="top-parts" aria-label="On this page">{PARTS.map(([to, name]) => <a key={to} href={to}><Wide>{name}</Wide></a>)}</nav>

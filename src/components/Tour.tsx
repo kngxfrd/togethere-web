@@ -18,6 +18,7 @@ const nav = (to: string) => `.bar nav a[href$="${to}"]`
 const RIDING = (p: Profile): Stop[] => [
   { title: `Welcome, ${p.full_name.trim().split(/\s+/)[0]}.`, say: 'Here is how to get a ride. It takes half a minute.' },
   { at: '.find .seek', title: 'Say where you’re going', say: 'Type an area, street or school. You will see rides that start and end near it.' },
+  { at: '.sift-near', title: 'See rides around you', say: 'Press this and allow your location. You will see who is leaving close to where you are.' },
   { at: '.rides li, .find .empty, .find .loader-in', title: 'Rides show up here', say: 'Each one shows the car in its real colour and shape, so you know what to look for.' },
   { at: nav('/mine'), title: 'Your seats', say: 'Ask for a seat on any ride. The driver’s answer and your boarding code land in My trips.' },
   { at: nav('/chats'), title: 'Get to know each other', say: 'A chat opens as soon as you ask, so you can build trust and agree where to meet.' },
@@ -29,7 +30,7 @@ const DRIVING = (p: Profile): Stop[] => [
   { at: '.find .flow-step', title: 'Post a trip you’re making', say: 'Where, when and how many seats, one question at a time.' },
   { at: nav('/mine'), title: 'Requests land here', say: 'See who would like to ride, then say yes or no. Nothing is booked until you do.' },
   { at: nav('/chats'), title: 'Talk before you say yes', say: 'Get to know each rider and agree where to meet. At pickup, check them in with the code they read out.' },
-  { at: nav('/find'), title: 'Need a ride yourself?', say: 'Leave the car at home and join someone going your way.' },
+  { at: nav('/find'), title: 'Need a ride yourself?', say: 'Leave the car at home. In Find, “Rides around me” shows who is leaving close to you.' },
   { at: nav('/me'), title: 'That’s it', say: `${p.car ? 'Change your car or its colour here' : 'Add your car here'}, and take this tour again whenever you like.` },
 ]
 
@@ -38,12 +39,12 @@ type Spot = { lit: Box | null; left: number; top: number; wide: number }
 const GAP = 14, EDGE = 12
 
 /** Where the light and the card go. The card never sits on what it is talking about. */
-function arrange(on: DOMRect | null, inNav: boolean, w: number, h: number, tall: number): Spot & { snug: boolean } {
+function arrange(on: DOMRect | null, inNav: boolean, w: number, h: number, tall: number, pad: number): Spot & { snug: boolean } {
   const wide = Math.min(368, w - EDGE * 2)
   if (!on || !on.width) return { lit: null, left: (w - wide) / 2, top: Math.max(EDGE, (h - tall) / 2), wide, snug: true }
   const bar = document.querySelector('.bar')!.getBoundingClientRect(), tabs = document.querySelector('.bar nav')!.getBoundingClientRect()
   const roof = Math.max(0, bar.bottom), floor = tabs.top > h / 2 ? tabs.top : h // on a phone the menu is at the bottom
-  const pad = inNav ? 3 : 8, lo = inNav ? 4 : roof + 4, hi = inNav ? h - 4 : floor - 4
+  const lo = inNav ? 4 : roof + 4, hi = inNav ? h - 4 : floor - 4
   const x = Math.max(4, on.x - pad), y = Math.max(lo, on.y - pad)
   const lit = { x, y, width: Math.min(w - 4, on.right + pad) - x, height: Math.max(0, Math.min(hi, on.bottom + pad) - y) }
   const middle = Math.min(Math.max(EDGE, lit.x + lit.width / 2 - wide / 2), w - wide - EDGE)
@@ -98,7 +99,7 @@ export function Tour() {
     let brought: Element | null = null
     const look = () => {
       const el = stop.at ? document.querySelector(stop.at) : null, inNav = !!el?.closest('.bar'), tall = card.current?.offsetHeight ?? 0
-      const see = () => arrange(el?.getBoundingClientRect() ?? null, inNav, innerWidth, innerHeight, tall)
+      const see = () => arrange(el?.getBoundingClientRect() ?? null, inNav, innerWidth, innerHeight, tall, el?.closest('.bar, .sift') ? 3 : 8)
       let next = see()
       if (el && !inNav && !next.snug && brought !== el) {
         window.scrollBy({ top: el.getBoundingClientRect().top - document.querySelector('.bar')!.getBoundingClientRect().bottom - 16, behavior: 'instant' })

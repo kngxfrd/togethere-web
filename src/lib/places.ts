@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { nameOf } from './geocode'
 import { currencyIn } from './money'
 
+export { homeCountry } from './dial'
+
 /** `name` is what a trip shows; `title` and `detail` are how a search result reads. */
 export type Place = { name: string; lat: number; lng: number; country?: string; title?: string; detail?: string }
 
@@ -85,13 +87,26 @@ export async function nearestTown(spot: [number, number]) {
   for (const p of await places()) { const n = away(spot, [p.lat, p.lng]); if (n < d) { d = n; best = p } }
   return best
 }
-export const localCurrency = (p: { country?: string }) => (p.country ? currencyIn(p.country) : undefined)
-
-/** The country this device seems to be in, from its clock and language. */
-export const homeCountry = () => {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  return ({ 'Africa/Accra': 'GH', 'Africa/Lagos': 'NG', 'Africa/Nairobi': 'KE', 'Europe/London': 'GB', 'Asia/Kolkata': 'IN', 'Asia/Calcutta': 'IN', 'Europe/Paris': 'FR', 'Africa/Johannesburg': 'ZA' } as Record<string, string>)[zone] ?? /-([A-Z]{2})\b/.exec(navigator.language)?.[1]
+/** Tells which country a spot is in, going by the closest town we know. Close to a border it can be out. */
+export async function countryFinder() {
+  const list = await places()
+  if (list === SPOTS) throw new Error('We could not load the list of towns. Check your connection and try again.')
+  const seen = new Map<string, string>()
+  return (lat: number, lng: number) => {
+    const key = `${lat},${lng}`, had = seen.get(key)
+    if (had !== undefined) return had
+    const squeeze = Math.cos((lat * Math.PI) / 180)
+    let best = '', d = Infinity
+    for (const p of list) {
+      const up = p.lat - lat; if (up * up >= d) continue
+      const across = (((p.lng - lng + 540) % 360) - 180) * squeeze, n = up * up + across * across
+      if (n < d) { d = n; best = p.country ?? '' }
+    }
+    seen.set(key, best)
+    return best
+  }
 }
+export const localCurrency = (p: { country?: string }) => (p.country ? currencyIn(p.country) : undefined)
 
 /** Asks the browser where we are. Only ever called after a press. */
 export const whereAmI = () => new Promise<[number, number]>((ok, no) => {

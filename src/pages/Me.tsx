@@ -3,10 +3,12 @@ import { useNavigate } from 'react-router-dom'
 import { Field } from '../components/Flow'
 import { Car } from '../components/Car'
 import { CarField } from '../components/CarField'
+import { PhoneField } from '../components/PhoneField'
 import { carOk } from '../lib/car'
 import { Problem } from '../components/ui'
 import { Install } from '../lib/install'
 import { api, useAction, type Profile } from '../lib/data'
+import { newTel, readTel, telOk, telText, type Tel } from '../lib/dial'
 import { useSession } from '../lib/session'
 
 /** Shows a detail; press it to change it, right where it is. */
@@ -37,6 +39,19 @@ function CarRow({ value, save }: { value: string; save: (v: string) => Promise<u
   )
 }
 
+function PhoneRow({ value, save }: { value: string; save: (v: string) => Promise<unknown> }) {
+  const [draft, setDraft] = useState<Tel | null>(null)
+  const { busy, error, act, setError } = useAction()
+  if (!draft) return <li><button type="button" className="row-show" onClick={() => setDraft(readTel(value, newTel().country))}><span><small>Phone number</small><b>{value}</b></span><i>Edit</i></button></li>
+  return (
+    <li><form className="row-edit" onSubmit={(e) => { e.preventDefault(); if (telOk(draft)) void act(() => save(telText(draft))).then((ok) => { if (ok) setDraft(null) }) }}>
+      <PhoneField autoFocus value={draft} onChange={(t) => { setError(null); setDraft(t) }} />
+      <Problem>{error}</Problem><p className="fx-help">Shared only with people you ride with.</p>
+      <div className="row"><button className="btn" disabled={busy || !telOk(draft)}>{busy ? 'Saving…' : 'Save'}</button><button type="button" className="btn quiet" onClick={() => setDraft(null)}>Cancel</button></div>
+    </form></li>
+  )
+}
+
 export function Me() {
   const { uid, profile, reload, signOut } = useSession()
   const [said, setSaid] = useState('')
@@ -44,15 +59,16 @@ export function Me() {
   const go = useNavigate()
   const p: Profile = profile ?? { id: uid!, full_name: '', phone: '', role: 'commuter', car: null, plate: null }
   // Signed in without a profile yet (a sign-up that was cut short): both are needed at once.
-  const [fresh, setFresh] = useState({ full_name: '', phone: '' })
-  const nameOk = (v: string) => v.trim().length > 1, phoneOk = (v: string) => /^\+?[0-9 ]{7,20}$/.test(v.trim())
+  const [fresh, setFresh] = useState({ full_name: '' })
+  const [tel, setTel] = useState<Tel>(newTel)
+  const nameOk = (v: string) => v.trim().length > 1
   const save = async (change: Partial<Profile>) => { await api.saveProfile({ ...p, ...change }); await reload(); setSaid('Saved') }
   if (!profile) return (
     <div className="page narrow"><h1>Nearly there</h1>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); void act(() => save({ full_name: fresh.full_name.trim(), phone: fresh.phone.trim() })) }}>
-        <Field label="Your name" autoComplete="name" value={fresh.full_name} good={nameOk(fresh.full_name)} onChange={(e) => setFresh({ ...fresh, full_name: e.target.value })} />
-        <Field label="Phone number" type="tel" autoComplete="tel" value={fresh.phone} good={phoneOk(fresh.phone)} help="Hidden until a ride is confirmed." onChange={(e) => setFresh({ ...fresh, phone: e.target.value })} />
-        <Problem>{error}</Problem><button className="btn wide" disabled={busy || !nameOk(fresh.full_name) || !phoneOk(fresh.phone)}>Save</button>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); void act(() => save({ full_name: fresh.full_name.trim(), phone: telText(tel) })) }}>
+        <Field label="Your name" autoComplete="name" value={fresh.full_name} good={nameOk(fresh.full_name)} onChange={(e) => setFresh({ full_name: e.target.value })} />
+        <PhoneField value={tel} onChange={setTel} />
+        <Problem>{error}</Problem><button className="btn wide" disabled={busy || !nameOk(fresh.full_name) || !telOk(tel)}>Save</button>
       </form></div>
   )
   return (
@@ -63,7 +79,7 @@ export function Me() {
       <section><h2>About you</h2>
         <ul className="rows">
           <Row label="Your name" value={p.full_name} empty="" maxLength={80} autoComplete="name" check={nameOk} save={(v) => save({ full_name: v })} />
-          <Row label="Phone number" type="tel" value={p.phone} empty="" autoComplete="tel" help="Shared only with people you ride with." check={phoneOk} save={(v) => save({ phone: v })} />
+          <PhoneRow value={p.phone} save={(v) => save({ phone: v })} />
         </ul>
         <div className="chips" role="group" aria-label="I mostly">{([['commuter', 'I mostly need rides'], ['driver', 'I mostly drive']] as const).map(([v, t]) => <button key={v} type="button" aria-pressed={p.role === v} disabled={busy} onClick={() => void act(() => save({ role: v }))}>{t}</button>)}</div>
       </section>

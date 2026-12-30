@@ -22,7 +22,7 @@ h1 { font-size: clamp(1.75rem, 3.6vw, 2.5rem); }
 h2 { font-size: 1.3rem; }
 h3 { font-size: 1rem; font-weight: 650; font-stretch: var(--half); letter-spacing: -.015em; }
 a { color: var(--ink); }
-small, .hint { color: var(--soft); }
+small, .hint { color: var(--soft); } .hint .link, .empty p .link { margin-block: -.7rem; }
 small { display: block; font-size: .875rem; font-weight: 400; }
 hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
@@ -181,7 +181,14 @@ select { padding-right: 2.4rem; background: #fff url("data:image/svg+xml,%3Csvg 
 .seek { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; } .gap { color: var(--go) !important; }
 .recent { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0; } .recent span { margin-right: .2rem; color: var(--soft); }
 .recent button, .sift button { min-height: var(--sm); padding: 0 .85rem; border: 0; border-radius: 99px; background: none; color: inherit; font: inherit; font-weight: 500; cursor: pointer; font-size: .875rem; box-shadow: inset 0 0 0 1px var(--line); } .sift button[aria-pressed=true] { background: var(--ink); color: #fff; box-shadow: none; }
-.sift { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .6rem; } .sift > div { display: flex; flex-wrap: wrap; gap: .35rem; } .sift select { width: auto; min-height: var(--sm); padding-block: 0; border-radius: 99px; font-size: .875rem; border-color: var(--line); }
+.sift, .sift span { display: flex; flex-wrap: wrap; gap: .35rem; } .sift .sift-near { display: inline-flex; align-items: center; gap: .3rem; } .sift .sift-near svg { flex: none; }
+/* "Rides leaving soonest": the end of the sentence is the sort menu, driving on a strip of road. */
+.tally { margin-top: .6rem; font-size: 1.3rem; font-weight: 700; font-stretch: var(--wide); line-height: 1.3; letter-spacing: -.045em; }
+.tally-by { position: relative; display: inline-block; margin-left: .12em; border-radius: 4px; color: var(--soft); transition: color .2s; }
+.tally-by > span { display: inline-flex; align-items: center; gap: .2rem; padding-bottom: 5px; background: repeating-linear-gradient(90deg, var(--yellow) 0 14px, transparent 14px 22px) 0 100% / 220px 3px repeat-x; animation: tally-road .7s var(--ease); } .tally-by svg { flex: none; }
+.tally-by select { position: absolute; inset: -7px 0 -5px; width: 100%; min-height: 0; padding: 0; opacity: 0; font-size: 1rem; cursor: pointer; }
+.tally-by:focus-within { color: var(--ink); } .tally-by:has(select:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; } @media (hover: hover) { .tally-by:hover { color: var(--ink); } .tally-by:hover > span { animation: tally-road 1.1s linear infinite; } }
+@keyframes tally-road { from { background-position: 66px 100%; } }
 .board-seats { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 [class^=tag-] { padding: .12rem .6rem; border-radius: 99px; background: var(--fill); font-size: .8125rem; font-style: normal; font-weight: 500; white-space: nowrap; } .tag-asked { background: var(--yellow) !important; } .tag-accepted { background: #cfeedd !important; color: #0d4a2c; } .tag-declined { background: #fbd9d0 !important; color: #7c2410; }
 .riders { margin: 0 0 1.1rem 5.75rem; padding: 0; list-style: none; } .riders li { display: flex; align-items: center; gap: .8rem; padding: .4rem 0; border: 0 !important; } .riders li span:first-child { flex: 1; }

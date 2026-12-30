@@ -14,6 +14,8 @@
   "backend": {
     "auth": {
       "appName": "Togethere",
+      // A sign-in ends after a day without using the app. Using it starts the day again, at most once an hour.
+      "session": { "expiresIn": 86400, "updateAge": 3600 },
       "emailAndPassword": {
         "enabled": true
       }

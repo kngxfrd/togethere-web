@@ -1,4 +1,5 @@
-import { LocateFixed, MapPin } from 'lucide-react'
+import { LocateFixed, MapPin, X } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { geocode } from '../lib/geocode'
 import { away, countryName, homeCountry, placeHere, plain, search, usePlaces, type Place } from '../lib/places'
@@ -6,9 +7,9 @@ import { away, countryName, homeCountry, placeHere, plain, search, usePlaces, ty
 type Value = { name: string; lat?: number; lng?: number; country?: string }
 const at = (v?: Value): [number, number] | null => (v?.lat !== undefined && v.lng !== undefined ? [v.lat, v.lng] : null)
 
-/** Finds an area, street, school or landmark. `other` is the far end of the trip. */
-export function PlaceInput({ label, value, onChange, onFocus, other, locate, placeholder = 'Area, street or landmark' }: {
-  label: string; value: Value; other?: Value; locate?: boolean; placeholder?: string; onChange: (p: Place | { name: string }) => void; onFocus?: () => void
+/** Finds an area, street, school or landmark. `other` is the far end of the trip. `onClear` puts an x in the box. */
+export function PlaceInput({ label, value, onChange, onFocus, onClear, other, locate, placeholder = 'Area, street or landmark' }: {
+  label: string; value: Value; other?: Value; locate?: boolean; placeholder?: string; onChange: (p: Place | { name: string }) => void; onFocus?: () => void; onClear?: (byKey: boolean) => void
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
@@ -71,6 +72,10 @@ export function PlaceInput({ label, value, onChange, onFocus, other, locate, pla
           }}
         />
         {locate && <button type="button" className="place-here" aria-label="Use my location" title="Use my location" disabled={finding} onClick={() => void here()}><LocateFixed aria-hidden size={19} className={finding ? 'seeking' : ''} /></button>}
+        <AnimatePresence initial={false}>
+          {onClear && <motion.button key="x" type="button" className="place-clear" aria-label="Clear both places" title="Clear both" onMouseDown={(e) => e.preventDefault()} onClick={(e) => onClear(e.detail === 0)}
+            initial={{ scale: 0, rotate: -120 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0, rotate: -90, transition: { duration: 0.2 } }} transition={{ type: 'spring', stiffness: 420, damping: 22 }}><span><X aria-hidden size={10} strokeWidth={3.5} /></span></motion.button>}
+        </AnimatePresence>
       </div>
       {lost && <p className="place-lost" role="status">{lost}</p>}
       {show && (

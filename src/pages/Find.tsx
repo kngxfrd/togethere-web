@@ -11,7 +11,7 @@ import { api, clock, shortDay, usePoll, type SeatRequest, type Spot, type Trip }
 import { guessCurrency, money } from '../lib/money'
 import { countryOf, nameOf } from '../lib/dial'
 import { away, countryFinder, plain, whereAmI } from '../lib/places'
-import { label, NOWHERE, recent, remember, want, wanted, type Ends } from '../lib/wanted'
+import { NOWHERE, want, wanted, type Ends } from '../lib/wanted'
 import { useSession } from '../lib/session'
 import '../components/car.css'
 
@@ -44,7 +44,6 @@ export default function Find() {
   const [mine, setMine] = useState<Mine>('all')
   const [me, setMe] = useState<Spot | 'hidden' | null>(null) // only looked up when "Rides around me" is pressed
   const country = useMemo(() => countryOf(profile?.phone), [profile?.phone])
-  const [old, setOld] = useState(recent)
   const [hover, setHover] = useState<number | null>(null)
   const near = mine === 'near', hidden = me === 'hidden', waiting = near && !me
   const from = near ? (me === 'hidden' ? null : me) : pinned(ends.from), to = pinned(ends.to)
@@ -54,14 +53,19 @@ export default function Find() {
     return { ...found, asked }
   }, [from?.lat, from?.lng, to?.lat, to?.lng, uid, near, near && hidden, waiting], 15000)
   const go = useNavigate(), still = useReducedMotion()
+  const seek = useRef<HTMLDivElement>(null)
   const kept = useRef(data) // keeps the last list on screen while a new search loads
   if (data) kept.current = data
   const shown = data ?? kept.current
 
   const change = (next: Ends) => {
     setEnds(next); want(next)
-    if (pinned(next.from) || pinned(next.to)) setOld(remember(next))
     if (near && next.from.name) setMine('all') // they said where they start, so it is no longer "around me"
+  }
+  // The x in the "To" box empties both boxes.
+  const clear = (byKey: boolean) => {
+    change(NOWHERE)
+    if (byKey) seek.current?.querySelector('input')?.focus()
   }
   const lookAround = () => {
     setMine('near'); if (hidden) setMe(null)
@@ -99,12 +103,10 @@ export default function Find() {
     <div className="find">
       <div className="find-list">
         <h1>Where to?</h1>
-        <div className="seek">
+        <div className="seek" ref={seek}>
           <PlaceInput label="From" value={ends.from} other={ends.to} locate onChange={(from) => change({ ...ends, from })} />
-          <PlaceInput label="To" value={ends.to} other={ends.from} onChange={(to) => change({ ...ends, to })} />
+          <PlaceInput label="To" value={ends.to} other={ends.from} onClear={ends.from.name || ends.to.name ? clear : undefined} onChange={(to) => change({ ...ends, to })} />
         </div>
-        {(ends.from.name || ends.to.name) ? <p className="recent"><button type="button" onClick={() => change(NOWHERE)}>Clear search</button></p>
-          : old.length > 0 && <p className="recent"><span>Recent</span>{old.map((r) => <button key={label(r)} type="button" onClick={() => change(r)}>{label(r)}</button>)}</p>}
         <div className="sift" role="group" aria-label="Show trips by where they leave or by your request">{[FILTERS.slice(0, 2), FILTERS.slice(2)].map((half, n) => <span key={n}>{half.map(([v, t]) => (
           <button key={v} type="button" className={v === 'near' ? 'sift-near' : undefined} aria-pressed={mine === v} onClick={() => (v === 'near' ? lookAround() : setMine(v))}>{v === 'near' && <MapPin aria-hidden size={15} />}{t}</button>))}</span>)}</div>
         <p className="tally">

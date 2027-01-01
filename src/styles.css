@@ -118,7 +118,7 @@ a:hover > .logo .mark-l { transform: translateX(-4px); } a:hover > .logo .mark-r
 .state.go { color: var(--go); }
 
 /* one trip */
-.placard { padding: .5rem 0 0; }
+.trip-back { margin: -.9rem 0 -1.1rem -11px; } .placard { padding: 0; }
 .placard h1 { font-size: clamp(2rem, 6vw, 3.5rem); line-height: .98; margin: .35rem 0 .4rem; letter-spacing: -.045em; overflow-wrap: anywhere; }
 .placard p { font-size: 1rem; color: var(--soft); }
 .placard-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 2rem; margin-top: 1.2rem; padding-top: .9rem; border-top: 1px solid var(--line); }

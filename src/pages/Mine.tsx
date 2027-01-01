@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Pencil, RotateCw } from 'lucide-react'
+import { RotateCw } from 'lucide-react'
 import { Loader } from '../components/Loader'
 import { Problem, Seats } from '../components/ui'
-import { api, canEdit, clock, missed, shortDay, usePoll, type SeatRequest, type Trip } from '../lib/data'
+import { api, clock, missed, shortDay, usePoll, type SeatRequest, type Trip } from '../lib/data'
 import { useSession } from '../lib/session'
 
 const riding = (r: SeatRequest, t: Trip) => {
@@ -40,9 +40,8 @@ function Riders({ trip, reqs }: { trip: Trip; reqs: SeatRequest[] }) {
   )
 }
 
-/** What the driver can do with it from here. */
-function Do({ trip, reqs }: { trip: Trip; reqs: SeatRequest[] }) {
-  if (canEdit(trip, reqs)) return <p className="row-do"><Link to={`/trips/${trip.id}/edit`}><Pencil aria-hidden size={14} />Edit</Link></p>
+/** A trip that is over can go up again. */
+function Again({ trip }: { trip: Trip }) {
   if (missed(trip) || ['cancelled', 'completed'].includes(trip.status)) return <p className="row-do"><Link to={`/post?again=${trip.id}`}><RotateCw aria-hidden size={14} />Post again</Link></p>
   return null
 }
@@ -66,7 +65,7 @@ export function Mine() {
   if (loading) return <Loader label="Getting your trips" />
   type Line = { at: number; off: boolean; row: ReactNode }
   const rides: Line[] = (data?.rides ?? []).map((r) => { const state = riding(r, r.trips); return { at: +new Date(r.trips.departs_at), off: state[1] === 'off', row: <Row key={`r${r.id}`} trip={r.trips} state={state} /> } })
-  const drives: Line[] = (data?.trips ?? []).map((t) => { const state = driving(t, data!.reqs); return { at: +new Date(t.departs_at), off: state[1] === 'off', row: <Row key={`d${t.id}`} trip={t} state={state}><Riders trip={t} reqs={data!.reqs.filter((r) => r.trip_id === t.id)} /><Do trip={t} reqs={data!.reqs} /></Row> } })
+  const drives: Line[] = (data?.trips ?? []).map((t) => { const state = driving(t, data!.reqs); return { at: +new Date(t.departs_at), off: state[1] === 'off', row: <Row key={`d${t.id}`} trip={t} state={state}><Riders trip={t} reqs={data!.reqs.filter((r) => r.trip_id === t.id)} /><Again trip={t} /></Row> } })
   // What is coming up, soonest first. What is over goes to the bottom, latest first.
   const coming = (all: Line[]) => all.filter((x) => !x.off).sort((a, b) => a.at - b.at).map((x) => x.row)
   const over = [...rides, ...drives].filter((x) => x.off).sort((a, b) => b.at - a.at).map((x) => x.row)

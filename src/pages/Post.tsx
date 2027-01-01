@@ -9,6 +9,7 @@ import { api, canEdit, clock, dayName, km, shortDay, useAction, usePoll, type Se
 import { CURRENCIES, guessCurrency, money } from '../lib/money'
 import { localCurrency, nameSpot, type Place } from '../lib/places'
 import { CarField } from '../components/CarField'
+import { useBack } from '../lib/back'
 import { carOk } from '../lib/car'
 import { wanted } from '../lib/wanted'
 import { useSession } from '../lib/session'
@@ -91,7 +92,7 @@ function Ask({ trip, reqs = [], editing = false }: { trip?: Trip; reqs?: SeatReq
   const news = editing && when && (!same || rerouted || renoted) ? ['Hi, I have changed the trip.',
     !same && (day === ymd(before!) ? `We now leave at ${time} instead of ${clock(was!.departs_at)} on ${date(when)}.` : `We now leave on ${date(when)} at ${time}, not ${date(before!)} at ${clock(was!.departs_at)}.`), rerouted && `It now goes from ${from.name.trim()} to ${to.name.trim()}.`,
     renoted && (note.trim() ? `Please note: ${note.trim()}` : 'My earlier note no longer applies.'), (!same || rerouted) && 'Does it still work for you?'].filter(Boolean).join(' ') : ''
-  const leave = () => ((history.state as { idx?: number } | null)?.idx ? go(-1) : go(`/trips/${was!.id}`))
+  const leave = useBack(was ? `/trips/${was.id}` : '/find')
 
   const submit = () => act(async () => {
     if (!has(from) || !has(to) || !when) throw new Error('Something is missing. Go back and check each step.')
@@ -102,11 +103,11 @@ function Ask({ trip, reqs = [], editing = false }: { trip?: Trip; reqs?: SeatReq
     }
     if (editing) {
       if (news || seats !== was!.seats_total || Number(price) !== Number(was!.price) || currency !== was!.currency) await api.edit({ ...all, p_trip: was!.id, p_news: news || null })
-      return go(`/trips/${was!.id}`, { replace: true })
+      return leave() // the trip page is where this was opened from
     }
     const id = await api.post(all)
     if (noCar) await reload()
-    go(`/trips/${id}`, { replace: !!was })
+    go(`/trips/${id}`, { replace: true, state: { posted: true } }) // going back leads to their trips, not to a finished form
   })
 
   const steps: Step[] = [

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Check, MessageCircle, Pencil, Phone, RotateCw, Share2 } from 'lucide-react'
+import { ArrowLeft, Check, MessageCircle, Pencil, Phone, RotateCw, Share2 } from 'lucide-react'
 import { money } from '../lib/money'
 import { Car } from '../components/Car'
 import '../components/car.css'
@@ -11,6 +11,7 @@ import { preview } from '../components/Thread'
 import '../components/thread.css'
 import { Problem, Seats, Stepper, SureButton } from '../components/ui'
 import { api, canEdit, clock, dayName, missed, useAction, usePoll, type ChatRow, type Contact, type SeatRequest, type Trip } from '../lib/data'
+import { useBack } from '../lib/back'
 import { useSession } from '../lib/session'
 
 type Extra = { contact: Contact | null; chat?: ChatRow; code: string | null }
@@ -48,6 +49,7 @@ export default function TripPage() {
   const id = Number(useParams().id)
   const { uid } = useSession()
   const { data, error, loading, refresh } = usePoll(() => load(id, uid!), [id, uid], 4000)
+  const back = useBack(data?.trip?.driver_id === uid || data?.requests.length ? '/mine' : '/find')
   if (loading) return <Loader label="Opening the trip" />
   if (!data) return <div className="wait"><Problem>{error}</Problem><button className="btn" onClick={() => void refresh()}>Try again</button></div>
   if (!data.trip) return <div className="wait"><h1>This trip is not available</h1><p>It has left, been cancelled, or never existed.</p><Link className="btn" to="/find">Find another ride</Link></div>
@@ -58,6 +60,7 @@ export default function TripPage() {
   const share = going && ['open', 'departed'].includes(trip.status) ? <ShareTrip trip={trip} driving={isDriver} plate={isDriver ? null : data.extra[going.id]?.contact?.plate} /> : null
   return (
     <div className="page trip">
+      <button type="button" className="flow-back trip-back" aria-label="Back" onClick={back}><ArrowLeft aria-hidden size={22} /></button>
       <header className="placard">
         <p>{dayName(trip.departs_at)} at {clock(trip.departs_at)}</p>
         <h1>{trip.destination}</h1>

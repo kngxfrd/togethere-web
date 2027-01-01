@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Check, MessageCircle, Phone, Share2 } from 'lucide-react'
+import { Check, MessageCircle, Pencil, Phone, RotateCw, Share2 } from 'lucide-react'
 import { money } from '../lib/money'
 import { Car } from '../components/Car'
 import '../components/car.css'
@@ -10,7 +10,7 @@ import { TripMap } from '../components/TripMap'
 import { preview } from '../components/Thread'
 import '../components/thread.css'
 import { Problem, Seats, Stepper, SureButton } from '../components/ui'
-import { api, clock, dayName, useAction, usePoll, type ChatRow, type Contact, type SeatRequest, type Trip } from '../lib/data'
+import { api, canEdit, clock, dayName, missed, useAction, usePoll, type ChatRow, type Contact, type SeatRequest, type Trip } from '../lib/data'
 import { useSession } from '../lib/session'
 
 type Extra = { contact: Contact | null; chat?: ChatRow; code: string | null }
@@ -122,7 +122,7 @@ function RiderSide({ v, req, refresh }: { v: View; req?: SeatRequest; refresh: (
         {!hello && <div className="ideas" role="group" aria-label="Ideas">{HELLO.map((i) => <button key={i} type="button" onClick={() => setHello(i)}>{i}</button>)}</div>}
         <div className="row">
           <span className="field inline"><span>Seats</span><Stepper label="Seats you need" value={want} min={1} max={free} onChange={setSeats} /></span>
-          <button className="btn" disabled={busy} onClick={() => void act(async () => { await api.ask(trip.id, want, hello); await refresh() })}>Ask for {want === 1 ? 'a seat' : `${want} seats`}</button>
+          <button className="btn" disabled={busy} onClick={() => void act(async () => { await api.ask(trip, want, hello); await refresh() })}>Ask for {want === 1 ? 'a seat' : `${want} seats`}</button>
         </div>
         <p className="hint">Asking opens a chat with {driver}. Nothing is booked until they say yes.</p>
         <Problem>{error}</Problem>
@@ -131,6 +131,7 @@ function RiderSide({ v, req, refresh }: { v: View; req?: SeatRequest; refresh: (
   )
 
   const inCar = req.status === 'accepted'
+  if (missed(trip)) return <section className="deal stack"><p className="big-line">This trip did not leave.</p>{extra && <ToChat id={req.id} name={trip.driver_name} chat={extra.chat} />}</section>
   return (
     <section className="deal stack">
       {!inCar ? <p className="big-line">{trip.status === 'open' ? `Waiting for ${driver} to say yes.` : 'This trip has closed.'}</p>
@@ -190,10 +191,11 @@ function DriverSide({ v, refresh, share }: { v: View; refresh: () => Promise<voi
   const { busy, error, act } = useAction()
   const [checking, setChecking] = useState<number | null>(null)
   const riders = v.requests.filter((r) => r.status === 'accepted')
-  const asking = v.requests.filter((r) => r.status === 'asked')
+  const gone = missed(trip), past = new Date(trip.departs_at) <= new Date()
+  const asking = past ? [] : v.requests.filter((r) => r.status === 'asked')
   const free = trip.seats_total - trip.seats_taken
   const total = riders.reduce((n, r) => n + r.price * r.seats, 0)
-  const open = trip.status === 'open', aboard = riders.filter((r) => r.boarded_at).length
+  const open = trip.status === 'open' && !gone, aboard = riders.filter((r) => r.boarded_at).length
   const move = (to: 'departed' | 'completed' | 'cancelled') => void act(async () => { await api.move(trip.id, to); await refresh() })
   const answer = (id: number, yes: boolean) => void act(async () => { await api.answer(id, yes); await refresh() })
   return (
@@ -209,7 +211,8 @@ function DriverSide({ v, refresh, share }: { v: View; refresh: () => Promise<voi
       </section>}
 
       {(riders.length > 0 || !asking.length) && <section className="deal">
-        <h2>{trip.status === 'departed' ? 'On the road' : trip.status === 'completed' ? 'Trip finished' : trip.status === 'cancelled' ? 'Trip cancelled' : riders.length ? 'Riding with you' : 'Your car'}</h2>
+        <h2>{trip.status === 'departed' ? 'On the road' : trip.status === 'completed' ? 'Trip finished' : trip.status === 'cancelled' ? 'Trip cancelled' : gone ? 'This trip did not leave' : riders.length ? 'Riding with you' : 'Your car'}</h2>
+        {(gone || trip.status === 'cancelled') && <p>{gone ? 'Its time has passed, so riders no longer see it.' : 'Riders no longer see it.'} You can change it and post it again.</p>}
         {(riders.length > 0 || open) && <ul className="people">
           {riders.map((r) => {
             const extra = v.extra[r.id], first = r.rider_name.split(' ')[0]
@@ -221,7 +224,7 @@ function DriverSide({ v, refresh, share }: { v: View; refresh: () => Promise<voi
               {open && !r.boarded_at && checking === r.id && <CheckIn req={r} refresh={refresh} />}
             </li>
           })}
-          {open && free > 0 && <li className="vacant"><i aria-hidden="true">{free}</i><span><b>{free === 1 ? 'seat still free' : 'seats still free'}</b><span>{riders.length ? 'Others can still ask.' : 'We’ll show people here as soon as they ask.'}</span></span></li>}
+          {open && !past && free > 0 && <li className="vacant"><i aria-hidden="true">{free}</i><span><b>{free === 1 ? 'seat still free' : 'seats still free'}</b><span>{riders.length ? 'Others can still ask.' : 'We’ll show people here as soon as they ask.'}</span></span></li>}
         </ul>}
         {riders.length > 0 && ['departed', 'completed'].includes(trip.status) && <p className="hint">{money(total, trip.currency)} from your riders, paid to you directly.</p>}
       </section>}
@@ -230,7 +233,9 @@ function DriverSide({ v, refresh, share }: { v: View; refresh: () => Promise<voi
         {open && aboard > 0 && <button className="btn red" disabled={busy} onClick={() => move('departed')}>Set off</button>}
         {trip.status === 'departed' && <button className="btn red" disabled={busy} onClick={() => move('completed')}>We have arrived</button>}
         {share}
-        {open && <SureButton sure="Cancel the trip" disabled={busy} onSure={() => move('cancelled')}>Cancel trip</SureButton>}
+        {canEdit(trip, v.requests) && <Link className="btn quiet" to={`/trips/${trip.id}/edit`}><Pencil aria-hidden size={17} />Edit trip</Link>}
+        {(gone || ['cancelled', 'completed'].includes(trip.status)) && <Link className="btn" to={`/post?again=${trip.id}`}><RotateCw aria-hidden size={17} />Post it again</Link>}
+        {(open || (gone && riders.length > 0)) && <SureButton sure="Cancel the trip" disabled={busy} onSure={() => move('cancelled')}>Cancel trip</SureButton>}
       </div>
     </>
   )

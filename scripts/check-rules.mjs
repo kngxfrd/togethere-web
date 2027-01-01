@@ -134,7 +134,23 @@ const shown = await visitor.rpc('next_trips')
 check('visitors see the next trips', !shown.error && shown.data.length > 0, shown.error?.message)
 check('and nothing that identifies anyone', shown.data?.every((t) => Object.keys(t).sort().join() === 'car,currency,departs_at,destination,origin,price,seats_free'))
 check('visitors cannot read trips directly', !(await visitor.from('trips').select('*')).data?.length)
+
+// Changing a posted trip.
+const change = (b, over = {}) => b.rpc('edit_trip', {
+  p_trip: t3, p_origin: 'KNUST', p_destination: 'Accra', p_origin_lat: 6.6745, p_origin_lng: -1.5716, p_dest_lat: 5.6037, p_dest_lng: -0.187,
+  p_departs_at: new Date(Date.now() + 2 * 864e5).toISOString(), p_seats: 2, p_price: 95, p_currency: 'GHS', ...over })
+const r4 = must(await ask(ama, t3))
+check('nobody else can change a trip', (await change(outsider)).error && (await change(ama)).error)
+check('the driver can', !(await change(driver, { p_news: 'We now leave a day later.' })).error && Number((await one(driver, 'trips', 'id', t3)).price) === 95)
+check('the rider is told', (await ama.from('messages').select('body').eq('request_id', r4)).data.some((m) => m.body === 'We now leave a day later.'))
+check('and keeps the price they asked at', Number((await one(ama, 'seat_requests', 'id', r4)).price) === 80)
+check('nobody can ask on an old version of it', (await kofi.rpc('request_seat', { p_trip: t3, p_seats: 1, p_edits: 0 })).error)
+must(await answer(driver, r4, true))
+check('seats people have cannot be taken away', (await change(driver, { p_seats: 0 })).error)
+check('the currency stays once someone has asked', (await change(driver, { p_currency: 'NGN' })).error)
 must(await driver.rpc('move_trip', { p_trip: t3, p_to: 'cancelled' }))
+check('a cancelled trip cannot be changed', (await change(driver)).error)
+check('and nobody else can find it', !(await one(outsider, 'trips', 'id', t3)))
 
 console.log(failed ? `\n${failed} failed` : '\nAll checks passed')
 process.exit(failed ? 1 : 0)

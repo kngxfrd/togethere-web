@@ -9,6 +9,8 @@ export type Trip = {
   departs_at: string; seats_total: number; seats_taken: number
   currency: string; price: number; note: string | null
   status: 'open' | 'departed' | 'completed' | 'cancelled'
+  /** How many times the driver has changed it. */
+  edits: number
 }
 export type Next = Pick<Trip, 'origin' | 'destination' | 'departs_at' | 'car' | 'currency' | 'price'> & { seats_free: number }
 export type Spot = { lat: number; lng: number }
@@ -88,13 +90,15 @@ export const api = {
     take<number>(backend().rpc('send_photo', { p_request: request, p_data: shot.data, p_w: shot.w, p_h: shot.h, p_caption: caption })),
   say: (request: number, body: string) => take(backend().from('messages').insert({ request_id: request, body })),
   /** Asks for seats at the driver's price, with a first message if there is one. */
-  ask: (trip: number, seats: number, message: string) =>
-    take<number>(backend().rpc('request_seat', { p_trip: trip, p_seats: seats, p_message: message.trim() || null })),
+  ask: (trip: Trip, seats: number, message: string) =>
+    take<number>(backend().rpc('request_seat', { p_trip: trip.id, p_seats: seats, p_message: message.trim() || null, p_edits: trip.edits })),
   answer: (request: number, accept: boolean) => take(backend().rpc('answer_request', { p_request: request, p_accept: accept })),
   leave: (request: number) => take(backend().rpc('leave_trip', { p_request: request })),
   board: (request: number, code: string) => take<boolean>(backend().rpc('board_rider', { p_request: request, p_code: code })),
   move: (trip: number, to: 'departed' | 'completed' | 'cancelled') => take(backend().rpc('move_trip', { p_trip: trip, p_to: to })),
   post: (args: Record<string, unknown>) => take<number>(backend().rpc('post_trip', args)),
+  /** Changes a posted trip. `p_news` is what its riders are told in their chats. */
+  edit: (args: Record<string, unknown>) => take(backend().rpc('edit_trip', args)),
   /** The next few open trips, without names, for people who have not joined yet. */
   nextTrips: () => take<Next[]>(backend().rpc('next_trips')),
   profile: (uid: string) => take<Profile | null>(backend().from('profiles').select('*').eq('id', uid).maybeSingle()),
@@ -164,6 +168,11 @@ export function useAction() {
   }
   return { busy, error, act, setError }
 }
+
+/** Posted, but its time came and went and the car never set off. A car with riders may run late, so it gets 12 hours. */
+export const missed = (t: Trip) => t.status === 'open' && Date.now() > +new Date(t.departs_at) + (t.seats_taken ? 12 * 36e5 : 0)
+/** A trip can be changed until it is over, or until someone is in the car. */
+export const canEdit = (t: Trip, reqs: SeatRequest[]) => t.status === 'open' && !missed(t) && !reqs.some((r) => r.trip_id === t.id && r.boarded_at)
 
 // ---------------------------------------------------------------- wording
 

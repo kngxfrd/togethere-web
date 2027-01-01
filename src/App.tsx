@@ -88,6 +88,7 @@ export function App() {
           <Route path="/chats/:id?" element={<Chats />} />
           <Route path="/me" element={<Me />} />
           <Route path="/trips/:id" element={<TripPage />} />
+          <Route path="/trips/:id/edit" element={<Post />} />
         </Route>
         <Route path="*" element={<div className="wait"><h1>Wrong turn</h1><p>There is no page here.</p><Link className="btn" to="/">Go to the start</Link></div>} />
       </Routes>

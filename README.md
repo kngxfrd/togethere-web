@@ -18,6 +18,8 @@ It works in any country. Place search answers from a built-in list first (about 
 4. At pickup the rider reads out a four-digit code, and the driver checks them in.
 5. The driver sets off, then marks the trip as arrived.
 
+Plans change, so a driver can edit a trip until someone is in the car. Anyone who has a seat, or has asked for one, is told in their chat what changed and keeps the price they asked at. A trip that was cancelled, or that never left, can be posted again with a new time.
+
 **Trying it alone?** There are no sample trips or simulated people: the app shows only what real accounts have posted. Make two accounts, one with a car and one without, and open them in two different browsers.
 
 ## Run it on your computer
@@ -44,7 +46,7 @@ The app name in `amplify.jsonc` becomes the web address. Change `name` if you wa
 
 ## Check the rules
 
-`scripts/check-rules.mjs` signs up four test users and tries to break the rules: naming your own price, reading someone else's chat, accepting your own request, taking a seat that has gone, guessing at a boarding code. Run it against the local stack or preview, never production.
+`scripts/check-rules.mjs` signs up four test users and tries to break the rules: naming your own price, reading someone else's chat, accepting your own request, taking a seat that has gone, changing someone else's trip, guessing at a boarding code. Run it against the local stack or preview, never production.
 
 ```bash
 AMPLIFY_BACKEND_URL=<address> AMPLIFY_BACKEND_PUBLISHABLE_KEY=<key> \

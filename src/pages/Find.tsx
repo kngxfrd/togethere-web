@@ -51,7 +51,7 @@ export default function Find() {
     if (waiting) return null
     const [found, asked] = await Promise.all([near ? around(from, to, country) : api.openTrips({ from, to, km: WIDE }).then((trips) => ({ trips, land: '' })), api.myRides(uid!)])
     return { ...found, asked }
-  }, [from?.lat, from?.lng, to?.lat, to?.lng, uid, near, near && hidden, waiting], 15000)
+  }, [from?.lat, from?.lng, to?.lat, to?.lng, uid, near, near && hidden, waiting], 8000)
   const go = useNavigate(), still = useReducedMotion()
   const seek = useRef<HTMLDivElement>(null)
   const kept = useRef(data) // keeps the last list on screen while a new search loads

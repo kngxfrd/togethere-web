@@ -1,12 +1,10 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { Pencil, RotateCw } from 'lucide-react'
 import { Loader } from '../components/Loader'
 import { Problem, Seats } from '../components/ui'
-import { api, clock, shortDay, usePoll, type SeatRequest, type Trip } from '../lib/data'
+import { api, canEdit, clock, missed, shortDay, usePoll, type SeatRequest, type Trip } from '../lib/data'
 import { useSession } from '../lib/session'
-
-// Posted, but the time came and went and the car never set off.
-const missed = (t: Trip) => t.status === 'open' && +new Date(t.departs_at) < Date.now() - 12 * 36e5
 
 const riding = (r: SeatRequest, t: Trip) => {
   if (t.status === 'cancelled') return ['The driver cancelled', 'off']
@@ -34,11 +32,19 @@ const PLACE: Record<SeatRequest['status'], string> = { asked: 'Asked', accepted:
 /** Everyone who has asked for a seat on one of your trips. */
 function Riders({ trip, reqs }: { trip: Trip; reqs: SeatRequest[] }) {
   if (!reqs.length) return trip.status === 'open' && !missed(trip) ? <p className="hint riders">No requests yet</p> : null
+  const off = missed(trip) || trip.status === 'cancelled' // nobody is coming any more
   return (
     <ul className="riders">
-      {reqs.map((r) => <li key={r.id}><span>{r.rider_name}{r.seats > 1 ? `, ${r.seats} seats` : ''}</span><em className={`tag-${r.status}`}>{r.boarded_at ? 'Checked in' : PLACE[r.status]}</em></li>)}
+      {reqs.map((r) => <li key={r.id}><span>{r.rider_name}{r.seats > 1 ? `, ${r.seats} seats` : ''}</span><em className={`tag-${off ? 'withdrawn' : r.status}`}>{r.boarded_at ? 'Checked in' : off && r.status === 'accepted' ? 'Had a seat' : PLACE[r.status]}</em></li>)}
     </ul>
   )
+}
+
+/** What the driver can do with it from here. */
+function Do({ trip, reqs }: { trip: Trip; reqs: SeatRequest[] }) {
+  if (canEdit(trip, reqs)) return <p className="row-do"><Link to={`/trips/${trip.id}/edit`}><Pencil aria-hidden size={14} />Edit</Link></p>
+  if (missed(trip) || ['cancelled', 'completed'].includes(trip.status)) return <p className="row-do"><Link to={`/post?again=${trip.id}`}><RotateCw aria-hidden size={14} />Post again</Link></p>
+  return null
 }
 
 function Row({ trip, state, children }: { trip: Trip; state: string[]; children?: ReactNode }) {
@@ -60,7 +66,7 @@ export function Mine() {
   if (loading) return <Loader label="Getting your trips" />
   type Line = { at: number; off: boolean; row: ReactNode }
   const rides: Line[] = (data?.rides ?? []).map((r) => { const state = riding(r, r.trips); return { at: +new Date(r.trips.departs_at), off: state[1] === 'off', row: <Row key={`r${r.id}`} trip={r.trips} state={state} /> } })
-  const drives: Line[] = (data?.trips ?? []).map((t) => { const state = driving(t, data!.reqs); return { at: +new Date(t.departs_at), off: state[1] === 'off', row: <Row key={`d${t.id}`} trip={t} state={state}><Riders trip={t} reqs={data!.reqs.filter((r) => r.trip_id === t.id)} /></Row> } })
+  const drives: Line[] = (data?.trips ?? []).map((t) => { const state = driving(t, data!.reqs); return { at: +new Date(t.departs_at), off: state[1] === 'off', row: <Row key={`d${t.id}`} trip={t} state={state}><Riders trip={t} reqs={data!.reqs.filter((r) => r.trip_id === t.id)} /><Do trip={t} reqs={data!.reqs} /></Row> } })
   // What is coming up, soonest first. What is over goes to the bottom, latest first.
   const coming = (all: Line[]) => all.filter((x) => !x.off).sort((a, b) => a.at - b.at).map((x) => x.row)
   const over = [...rides, ...drives].filter((x) => x.off).sort((a, b) => b.at - a.at).map((x) => x.row)

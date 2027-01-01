@@ -19,28 +19,33 @@ export function Meet({ done, label }: { done: number; label: string }) {
   )
 }
 
-/** One question at a time. Enter moves on, and nothing is sent until the last step. */
-export function Flow({ steps, at, onAt, onDone, busy, error, finish, onLeave }: {
-  steps: Step[]; at: number; onAt: (n: number) => void; onDone: () => void; busy?: boolean; error?: string | null; finish: string; onLeave?: () => void
+/** One question at a time. Enter moves on, and nothing is sent until the last step.
+    With `hub`, that step is home: every other one is opened from it and goes back to it. */
+export function Flow({ steps, at, onAt, onDone, busy, error, finish, onLeave, hub }: {
+  steps: Step[]; at: number; onAt: (n: number) => void; onDone: () => void; busy?: boolean; error?: string | null; finish: string; onLeave?: () => void; hub?: number
 }) {
   const still = useReducedMotion()
   const box = useRef<HTMLDivElement>(null)
   const [way, setWay] = useState(1)
   const first = useRef(true)
-  const s = steps[at], last = at === steps.length - 1
+  const s = steps[at], last = at === (hub ?? steps.length - 1)
   const move = (n: number) => { setWay(n > at ? 1 : -1); onAt(n) }
+  const back = () => (hub !== undefined ? (last ? onLeave?.() : move(hub)) : at > 0 ? move(at - 1) : onLeave?.())
   useEffect(() => {
     // Put the cursor in the new question, but do not grab it when the page opens.
-    if (first.current) { first.current = false; if (!box.current?.closest('dialog')) return }
+    const form = box.current?.closest('form'), inDialog = !!form?.closest('dialog')
+    if (first.current) { first.current = false; if (!inDialog) return }
+    const top = form?.getBoundingClientRect().top ?? 0
+    if (!inDialog && top < 56) scrollTo(0, scrollY + top - 76) // start each question from its top
     const t = setTimeout(() => box.current?.querySelector<HTMLElement>('input:not([type=radio]):not([readonly]), textarea, h2')?.focus({ preventScroll: true }), still ? 0 : 260)
     return () => clearTimeout(t)
   }, [s.key, still])
   return (
-    <form className="flow" noValidate onSubmit={(e) => { e.preventDefault(); if (!s.ok || busy) return; if (last) onDone(); else move(at + 1) }}>
+    <form className="flow" noValidate onSubmit={(e) => { e.preventDefault(); if (!s.ok || busy) return; if (last) onDone(); else move(hub ?? at + 1) }}>
       <div className="flow-top">
-        {at > 0 || onLeave ? <button type="button" className="flow-back" aria-label="Back" onClick={() => (at > 0 ? move(at - 1) : onLeave?.())}><ArrowLeft aria-hidden size={20} /></button> : <span />}
-        <Meet done={steps.length > 1 ? at / (steps.length - 1) : 1} label={`Step ${at + 1} of ${steps.length}`} />
-        <span className="flow-count" aria-hidden="true">{at + 1}/{steps.length}</span>
+        {at > 0 || onLeave ? <button type="button" className="flow-back" aria-label="Back" onClick={back}><ArrowLeft aria-hidden size={20} /></button> : <span />}
+        {hub === undefined && <><Meet done={steps.length > 1 ? at / (steps.length - 1) : 1} label={`Step ${at + 1} of ${steps.length}`} />
+          <span className="flow-count" aria-hidden="true">{at + 1}/{steps.length}</span></>}
       </div>
       <div className="flow-mid" ref={box}>
         <AnimatePresence mode="wait" initial={false} custom={way}>
@@ -53,7 +58,7 @@ export function Flow({ steps, at, onAt, onDone, busy, error, finish, onLeave }: 
       </div>
       <div className="flow-foot">
         <Problem>{error}</Problem>
-        <button className="btn wide" disabled={!s.ok || busy}>{busy ? 'One moment…' : last ? finish : s.next ?? 'Continue'}</button>
+        <button className="btn wide" disabled={!s.ok || busy}>{busy ? 'One moment…' : last ? finish : hub !== undefined ? 'Done' : s.next ?? 'Continue'}</button>
       </div>
     </form>
   )
@@ -88,11 +93,11 @@ export function Pair<T extends string>({ label, value, options, onPick }: { labe
 }
 
 /** Tap the seats you are offering. */
-export function SeatPick({ value, max, onChange }: { value: number; max: number; onChange: (n: number) => void }) {
+export function SeatPick({ value, min = 1, max, onChange }: { value: number; min?: number; max: number; onChange: (n: number) => void }) {
   return (
     <div className="seat-pick" role="radiogroup" aria-label="Seats for riders">
       {Array.from({ length: max }, (_, i) => (
-        <button key={i} type="button" role="radio" aria-checked={value === i + 1} aria-label={`${i + 1} ${i ? 'seats' : 'seat'}`} className={i < value ? 'on' : ''} onClick={() => onChange(i + 1)}>{i + 1}</button>
+        <button key={i} type="button" role="radio" aria-checked={value === i + 1} aria-label={`${i + 1} ${i ? 'seats' : 'seat'}`} className={i < value ? 'on' : ''} disabled={i + 1 < min} onClick={() => onChange(i + 1)}>{i + 1}</button>
       ))}
     </div>
   )
